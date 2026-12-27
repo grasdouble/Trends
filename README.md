@@ -1,1 +1,1 @@
-# Trend
+# Trends
