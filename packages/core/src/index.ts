@@ -1,0 +1,18 @@
+export { GAIN_FLOORS, HISTORY_WEEKS, TREND_WINDOWS, WINDOW_DAYS, type TrendWindow } from './window.ts';
+export type { Repository, Trend, TrendingRepository, Trends, TrendsData } from './repository.ts';
+export { computeTrends, measureTrend, type StarWeek, type TrendMeasure } from './scoring.ts';
+export { buildTrendsData, type MeasuredRepository } from './trends-data.ts';
+export { DEFAULT_PROFILE, type Profile, type RepositoryCriteria } from './profile.ts';
+export { rankTrending, selectAll, selectForYou, type Recommendation } from './recommendations.ts';
+export {
+  createUserState,
+  dismissRepository,
+  exportUserState,
+  importUserState,
+  restoreRepository,
+  saveRepository,
+  unsaveRepository,
+  USER_STATE_VERSION,
+  UserStateImportError,
+  type UserState,
+} from './user-state.ts';

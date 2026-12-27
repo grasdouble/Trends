@@ -1,0 +1,10 @@
+.hint {
+  display: grid;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  justify-items: start;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.5em;
+}

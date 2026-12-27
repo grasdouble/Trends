@@ -1,0 +1,36 @@
+.tag {
+  max-width: 100%;
+}
+
+.content {
+  display: flex;
+  align-items: center;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: normal;
+}
+
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  /* A comfortable target without making the tag taller. */
+  margin-block: -0.5rem;
+  margin-right: -0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lufa-semantic-ui-border-radius-full);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.remove:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+}

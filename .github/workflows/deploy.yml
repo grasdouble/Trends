@@ -1,0 +1,54 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # Called by the Collect workflow, whose pushes to `data` cannot trigger this one.
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+      pages: write
+      id-token: write
+    # Deployments run one at a time and read the latest `main` and `data` once started, so the last one is always current.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Add the collected data
+        run: |
+          status=0
+          git ls-remote --exit-code --heads origin refs/heads/data || status=$?
+          if [ "$status" -eq 0 ]; then
+            git fetch --depth=1 origin refs/heads/data
+            mkdir -p apps/web/public/data
+            git show FETCH_HEAD:trends.json > apps/web/public/data/trends.json
+          elif [ "$status" -eq 2 ]; then
+            echo "::notice::No data branch yet: deploying without data. Run the Collect workflow to create it."
+          else
+            exit "$status"
+          fi
+      - uses: grasdouble/Lufa-CICD/actions/setup-node-pnpm@setup-node-pnpm-v1
+        with:
+          github-token: ${{ github.token }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/web/dist
+      - uses: actions/deploy-pages@v5
+        id: deployment

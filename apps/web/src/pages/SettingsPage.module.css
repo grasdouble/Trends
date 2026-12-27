@@ -1,0 +1,24 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--lufa-semantic-ui-spacing-spacious);
+  max-width: var(--lufa-core-layout-content-max-width);
+  margin-inline: auto;
+}
+
+/* The gap of the page is enough. */
+.page > header {
+  margin-bottom: 0;
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--lufa-semantic-ui-spacing-snug);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+}

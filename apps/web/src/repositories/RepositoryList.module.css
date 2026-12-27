@@ -1,0 +1,18 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--lufa-semantic-ui-spacing-default);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  min-width: 0;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--lufa-semantic-ui-spacing-comfortable);
+}

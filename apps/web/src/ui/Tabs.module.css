@@ -1,0 +1,33 @@
+.list {
+  display: flex;
+  gap: var(--lufa-semantic-ui-spacing-comfortable);
+  margin-bottom: var(--lufa-semantic-ui-spacing-default);
+  border-bottom: 1px solid var(--lufa-semantic-ui-border-default);
+}
+
+.tab {
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  padding: 0 var(--lufa-semantic-ui-spacing-tight);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--lufa-semantic-ui-text-secondary);
+  font: inherit;
+  font-size: var(--lufa-semantic-typography-body-large);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--lufa-semantic-ui-text-primary);
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--lufa-semantic-interactive-action-primary-default);
+  color: var(--lufa-semantic-ui-text-primary);
+}
+
+.tab:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+}

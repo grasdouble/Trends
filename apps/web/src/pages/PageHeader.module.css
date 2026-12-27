@@ -1,0 +1,5 @@
+.header {
+  display: grid;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  margin-bottom: var(--lufa-semantic-ui-spacing-comfortable);
+}

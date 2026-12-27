@@ -1,0 +1,7 @@
+.import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--lufa-semantic-ui-spacing-snug);
+  justify-items: start;
+  overflow-wrap: anywhere;
+}

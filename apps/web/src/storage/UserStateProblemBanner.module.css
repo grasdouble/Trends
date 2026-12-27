@@ -1,0 +1,13 @@
+.banner {
+  display: grid;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  justify-items: start;
+  margin-bottom: var(--lufa-semantic-ui-spacing-default);
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+}

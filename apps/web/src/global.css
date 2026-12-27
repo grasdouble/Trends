@@ -1,0 +1,33 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[data-mode='light'] {
+  color-scheme: light;
+}
+
+[data-mode='dark'],
+[data-mode='high-contrast'] {
+  color-scheme: dark;
+}
+
+/* The page behind a modal dialog must not scroll. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* The Text component of the design system keeps the margins of the browser. */
+:where(h1, h2, h3, h4, h5, h6, p) {
+  margin: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--lufa-semantic-ui-background-page);
+  color: var(--lufa-semantic-ui-text-primary);
+  font-family: var(--lufa-core-typography-body-font-family);
+  line-height: var(--lufa-semantic-typography-body-line-height);
+  -webkit-text-size-adjust: 100%;
+}

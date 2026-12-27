@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import type { IconName } from '@grasdouble/lufa_design-system';
+import type { Repository, TrendWindow } from '@grasdouble/trends_core';
+import { Icon, useTheme } from '@grasdouble/lufa_design-system';
+
+import type { Route } from './routing.ts';
+import type { ToastMessage } from './ui/Toast.tsx';
+import styles from './App.module.css';
+import { useTrendsData } from './data/useTrendsData.ts';
+import { DismissedPage } from './pages/DismissedPage.tsx';
+import { RecommendationsPage } from './pages/RecommendationsPage.tsx';
+import { SavedPage } from './pages/SavedPage.tsx';
+import { SettingsPage } from './pages/SettingsPage.tsx';
+import { SetupPage } from './pages/SetupPage.tsx';
+import { ReadmePanel } from './readme/ReadmePanel.tsx';
+import { createRepositoryActions } from './repositories/repository-actions.ts';
+import { routeHref, useRoute } from './routing.ts';
+import { useUserState } from './storage/storage.ts';
+import { UserStateProblemBanner } from './storage/UserStateProblemBanner.tsx';
+import { Toast } from './ui/Toast.tsx';
+
+type Page = { route: Route; label: string; icon: IconName };
+
+const PAGES: readonly Page[] = [
+  { route: 'for-you', label: 'Trending', icon: 'home' },
+  { route: 'saved', label: 'Saved', icon: 'heart' },
+  { route: 'dismissed', label: 'Dismissed', icon: 'eye-off' },
+  { route: 'settings', label: 'Settings', icon: 'settings' },
+];
+
+export function App() {
+  // Applies the stored color mode, or the one of the system, to the document.
+  useTheme();
+  const route = useRoute();
+  const { userState, problem } = useUserState();
+  const { trends, reload } = useTrendsData();
+  /** Null until the user picks one: the default window applies. */
+  const [pickedWindow, setPickedWindow] = useState<TrendWindow | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [readmeRepository, setReadmeRepository] = useState<Repository | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  const actions = useMemo(() => createRepositoryActions(setToast, setReadmeRepository), []);
+
+  // For you and All are two views of the same page.
+  const page = route === 'all' ? 'for-you' : route;
+  const mainRef = usePageChange(page);
+  const trending = trends.status === 'ready' ? trends.data.repositories : undefined;
+
+  return (
+    <div className={styles.app}>
+      <header className={styles.header}>
+        <div className={styles.bar}>
+          <a href={routeHref('for-you')} className={styles.brand}>
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="28" height="28" />
+            Trends
+          </a>
+          <nav aria-label="Main" className={styles.nav}>
+            {PAGES.map(({ route: target, label, icon }) => (
+              <a
+                key={target}
+                href={routeHref(target)}
+                aria-current={target === page ? 'page' : undefined}
+                className={styles.navLink}
+              >
+                <Icon name={icon} size="sm" />
+                {label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main ref={mainRef} tabIndex={-1} className={styles.main}>
+        {problem && <UserStateProblemBanner problem={problem} />}
+        {(route === 'for-you' || route === 'all') && (
+          <RecommendationsPage
+            view={route}
+            window={pickedWindow ?? userState.profile.defaultWindow}
+            onWindowChange={setPickedWindow}
+            trends={trends}
+            onReload={reload}
+            userState={userState}
+            actions={actions}
+          />
+        )}
+        {route === 'saved' && <SavedPage saved={userState.saved} trending={trending} actions={actions} />}
+        {route === 'dismissed' && <DismissedPage dismissed={userState.dismissed} actions={actions} />}
+        {route === 'settings' && <SettingsPage userState={userState} trending={trending} />}
+        {route === 'setup' && <SetupPage userState={userState} trending={trending} />}
+      </main>
+      <Toast message={toast} onClose={closeToast} />
+      {readmeRepository && <ReadmePanel repository={readmeRepository} onClose={() => setReadmeRepository(null)} />}
+    </div>
+  );
+}
+
+/** Does what a browser does when loading another page: title, scroll and focus go back to the start. */
+function usePageChange(page: Route) {
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPage = useRef(page);
+  useEffect(() => {
+    const label = PAGES.find(({ route }) => route === page)?.label;
+    document.title = page === 'for-you' || !label ? 'Trends' : `${label} · Trends`;
+    if (previousPage.current === page) return;
+    previousPage.current = page;
+    window.scrollTo(0, 0);
+    mainRef.current?.focus({ preventScroll: true });
+  }, [page]);
+  return mainRef;
+}

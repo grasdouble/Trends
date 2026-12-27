@@ -1,0 +1,103 @@
+.prose {
+  /* Whatever the content does, it is laid out and painted inside this box. */
+  contain: content;
+  overflow-wrap: break-word;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.5em 0 0.5em;
+  line-height: 1.25;
+}
+
+.prose h1 {
+  font-size: var(--lufa-semantic-typography-heading-h3);
+}
+
+.prose h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--lufa-semantic-ui-border-default);
+  font-size: var(--lufa-semantic-typography-heading-h4);
+}
+
+.prose h3 {
+  font-size: var(--lufa-semantic-typography-heading-h5);
+}
+
+.prose :is(h4, h5, h6) {
+  font-size: var(--lufa-semantic-typography-body-default);
+}
+
+.prose :is(p, ul, ol, dl, pre, table, blockquote, details) {
+  margin: 0 0 1em;
+}
+
+.prose :is(ul, ol) {
+  padding-left: 1.75em;
+}
+
+.prose :is(ul, ol) :is(ul, ol) {
+  margin-bottom: 0;
+}
+
+.prose a[href] {
+  color: var(--lufa-semantic-interactive-link-default);
+}
+
+.prose a:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: var(--lufa-component-shared-focus-outline-offset);
+}
+
+.prose img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+
+.prose :is(code, kbd, samp, tt, pre) {
+  border-radius: var(--lufa-semantic-ui-border-radius-small);
+  background: var(--lufa-semantic-ui-background-surface-raised);
+  font-family: var(--lufa-core-typography-code-font-family);
+  font-size: 0.875em;
+}
+
+.prose :is(code, kbd, samp, tt) {
+  padding: 0.15em 0.35em;
+}
+
+.prose pre {
+  overflow-x: auto;
+  padding: var(--lufa-semantic-ui-spacing-default);
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.prose :is(th, td) {
+  padding: var(--lufa-semantic-ui-spacing-compact) var(--lufa-semantic-ui-spacing-snug);
+  border: 1px solid var(--lufa-semantic-ui-border-default);
+}
+
+.prose blockquote {
+  padding-left: 1em;
+  border-left: 0.25em solid var(--lufa-semantic-ui-border-default);
+  color: var(--lufa-semantic-ui-text-secondary);
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--lufa-semantic-ui-border-default);
+}

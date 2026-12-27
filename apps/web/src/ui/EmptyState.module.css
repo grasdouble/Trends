@@ -1,0 +1,9 @@
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lufa-semantic-ui-spacing-default);
+  max-width: 32rem;
+  margin-inline: auto;
+  padding: var(--lufa-core-layout-section-gap-base) var(--lufa-semantic-ui-spacing-default);
+}

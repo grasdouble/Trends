@@ -1,0 +1,46 @@
+.group {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border: 1px solid var(--lufa-semantic-ui-border-default);
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  background: var(--lufa-semantic-ui-background-surface-default);
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  padding-inline: var(--lufa-semantic-ui-spacing-snug);
+  border-radius: var(--lufa-semantic-ui-border-radius-small);
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-body-small);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segment:hover {
+  color: var(--lufa-semantic-ui-text-primary);
+}
+
+.segment:has(:checked) {
+  background: var(--lufa-semantic-interactive-action-primary-default);
+  color: var(--lufa-semantic-interactive-action-primary-on);
+}
+
+.segment:has(:focus-visible) {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: var(--lufa-component-shared-focus-outline-offset);
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}

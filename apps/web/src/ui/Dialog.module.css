@@ -1,0 +1,75 @@
+.dialog {
+  padding: 0;
+  border: 0;
+  background: var(--lufa-semantic-ui-background-page);
+  color: var(--lufa-semantic-ui-text-primary);
+  box-shadow: var(--lufa-component-modal-content-shadow);
+}
+
+.dialog::backdrop {
+  background: var(--lufa-component-modal-backdrop-background);
+}
+
+.center {
+  width: min(var(--lufa-component-modal-content-max-width-md), calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  border-radius: var(--lufa-component-modal-content-border-radius);
+}
+
+.side {
+  width: 100%;
+  max-width: var(--lufa-component-modal-content-max-width-lg);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.side .content {
+  height: 100%;
+}
+
+.header,
+.footer {
+  display: flex;
+  flex: none;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  padding: var(--lufa-semantic-ui-spacing-snug) var(--lufa-semantic-ui-spacing-default);
+}
+
+.header {
+  align-items: center;
+  justify-content: space-between;
+  padding-top: max(var(--lufa-semantic-ui-spacing-snug), env(safe-area-inset-top));
+  border-bottom: 1px solid var(--lufa-component-modal-header-border);
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--lufa-semantic-ui-spacing-default);
+}
+
+.body:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: calc(-1 * var(--lufa-component-shared-focus-outline-width));
+}
+
+.footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-bottom: max(var(--lufa-semantic-ui-spacing-snug), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--lufa-component-modal-footer-border);
+}

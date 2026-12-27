@@ -1,0 +1,85 @@
+name: Collect
+
+on:
+  schedule:
+    # After midnight UTC, when the last day is complete, and off the busy start of the hour.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: read
+    concurrency:
+      group: data
+      cancel-in-progress: false
+    env:
+      DATA_DIR: ${{ github.workspace }}/.data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: grasdouble/Lufa-CICD/actions/setup-node-pnpm@setup-node-pnpm-v1
+        with:
+          github-token: ${{ github.token }}
+      - run: pnpm install --frozen-lockfile
+      - name: Restore the data branch
+        run: |
+          status=0
+          git ls-remote --exit-code --heads origin refs/heads/data || status=$?
+          if [ "$status" -eq 0 ]; then
+            git fetch --depth=1 origin refs/heads/data
+            git worktree add -b data "$DATA_DIR" FETCH_HEAD
+          elif [ "$status" -eq 2 ]; then
+            git worktree add --orphan -b data "$DATA_DIR"
+          else
+            exit "$status"
+          fi
+      - name: Collect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node apps/collector/src/main.ts --out "$DATA_DIR"
+      - name: Publish to the data branch
+        working-directory: ${{ env.DATA_DIR }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add trends.json pool.json
+          git commit --message "data: $(date --utc +%F)"
+          git push origin HEAD:refs/heads/data
+
+  deploy:
+    needs: collect
+    permissions:
+      contents: read
+      packages: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+
+  # GitHub disables scheduled workflows after 60 days without repository activity. Independent from the collection, so
+  # that a broken collector does not end up disabled as well.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Push an empty commit when main is older than 30 days
+        run: |
+          age_days=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          echo "Latest commit on main: $age_days days ago"
+          if [ "$age_days" -gt 30 ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit --allow-empty --message 'chore: keep scheduled workflows alive'
+            git push origin HEAD:main
+          fi

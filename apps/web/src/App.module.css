@@ -1,0 +1,112 @@
+.app {
+  --bottom-bar-height: calc(3.75rem + env(safe-area-inset-bottom));
+
+  min-height: 100dvh;
+  padding-bottom: var(--bottom-bar-height);
+}
+
+.header {
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--lufa-semantic-ui-border-default);
+}
+
+.bar,
+.main {
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: max(var(--lufa-semantic-ui-spacing-default), env(safe-area-inset-left));
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.5rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  color: inherit;
+  font-size: var(--lufa-semantic-typography-body-large);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.main {
+  padding-block: var(--lufa-semantic-ui-spacing-comfortable);
+}
+
+.main:focus {
+  outline: none;
+}
+
+/* Mobile: a bar at the bottom, within reach of the thumb. */
+.nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--lufa-semantic-z-index-sticky);
+  display: flex;
+  height: var(--bottom-bar-height);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--lufa-semantic-ui-border-default);
+  background: var(--lufa-semantic-ui-background-surface-default);
+}
+
+.navLink {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-caption);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.navLink:hover {
+  color: var(--lufa-semantic-ui-text-primary);
+}
+
+.navLink[aria-current] {
+  color: var(--lufa-semantic-interactive-link-default);
+}
+
+.brand:focus-visible,
+.navLink:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: calc(-1 * var(--lufa-component-shared-focus-outline-width));
+}
+
+@media (min-width: 48rem) {
+  .app {
+    --bottom-bar-height: 0px;
+  }
+
+  .nav {
+    position: static;
+    gap: var(--lufa-semantic-ui-spacing-compact);
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .navLink {
+    flex: none;
+    flex-direction: row;
+    min-height: 2.5rem;
+    padding-inline: var(--lufa-semantic-ui-spacing-snug);
+    border-radius: var(--lufa-semantic-ui-border-radius-default);
+    font-size: var(--lufa-semantic-typography-body-small);
+  }
+
+  .navLink[aria-current] {
+    background: var(--lufa-semantic-ui-background-surface-active);
+    color: var(--lufa-semantic-ui-text-primary);
+  }
+}

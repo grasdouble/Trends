@@ -1,0 +1,24 @@
+# OS
+.DS_Store
+
+# Dependencies
+node_modules
+.pnpm-store
+
+# Outputs
+dist
+coverage
+*.tsbuildinfo
+.eslintcache
+
+# Collected data, stored on the `data` branch
+apps/web/public/data/
+.data
+
+# Logs
+*.log
+
+# Local environment
+.env
+.env.*
+*.local

@@ -1,0 +1,27 @@
+.region {
+  position: fixed;
+  inset-inline: var(--lufa-semantic-ui-spacing-default);
+  bottom: calc(var(--bottom-bar-height, 0px) + var(--lufa-semantic-ui-spacing-default));
+  z-index: var(--lufa-semantic-z-index-toast);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  min-width: 0;
+  padding: var(--lufa-semantic-ui-spacing-compact) var(--lufa-semantic-ui-spacing-default);
+  border: 1px solid var(--lufa-semantic-ui-border-strong);
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  background: var(--lufa-semantic-ui-background-surface-raised);
+  box-shadow: var(--lufa-semantic-ui-shadow-large);
+  pointer-events: auto;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

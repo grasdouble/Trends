@@ -1,0 +1,22 @@
+.title {
+  margin-bottom: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  justify-items: start;
+  margin-bottom: var(--lufa-semantic-ui-spacing-default);
+}
+
+.count {
+  margin-bottom: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  justify-content: center;
+}

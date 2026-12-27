@@ -1,0 +1,35 @@
+{
+  "name": "@grasdouble/trends_web",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@grasdouble/lufa_design-system": "^4.1.1",
+    "@grasdouble/lufa_design-system-tokens": "^2.0.1",
+    "@grasdouble/trends_core": "workspace:*",
+    "dompurify": "^3.5.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@grasdouble/lufa_config_eslint": "catalog:",
+    "@grasdouble/lufa_config_tsconfig": "catalog:",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "catalog:",
+    "jsdom": "^31.3.0",
+    "typescript": "catalog:",
+    "vite": "^8.4.0",
+    "vitest": "catalog:"
+  }
+}
