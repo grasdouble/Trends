@@ -1,3 +1,4 @@
+import type { Flag } from './flag.ts';
 import type { TrendWindow } from './window.ts';
 
 /** Snapshot of a public GitHub repository, enough to display it on its own. */
@@ -12,6 +13,8 @@ export type Repository = {
   topics: string[];
   /** Total stars when the snapshot was taken. */
   stars: number;
+  /** Only present when the activity did not match the stars when the snapshot was taken. */
+  flag?: Flag;
 };
 
 export type Trend = {

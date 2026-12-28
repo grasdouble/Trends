@@ -19,7 +19,7 @@ export function rankTrending(repositories: readonly TrendingRepository[], window
   return recommendations.sort((a, b) => b.trend.score - a.trend.score || a.repository.id - b.repository.id);
 }
 
-/** The **All** view: ranked trending repositories minus excluded and dismissed ones. */
+/** The **All** view, **Suspect** repositories included: ranked trending ones minus excluded and dismissed ones. */
 export function selectAll(
   repositories: readonly TrendingRepository[],
   window: TrendWindow,
@@ -31,6 +31,11 @@ export function selectAll(
     repositories.filter((repository) => !dismissedIds.has(repository.id) && !isExcluded(repository)),
     window
   );
+}
+
+/** What a view shows unless the user asks for **Suspect** repositories. */
+export function withoutSuspects(recommendations: readonly Recommendation[]): Recommendation[] {
+  return recommendations.filter(({ repository }) => repository.flag?.level !== 'suspect');
 }
 
 /** The **For you** view: the part of **All** matching any taste; empty without tastes. */

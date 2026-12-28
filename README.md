@@ -19,7 +19,7 @@ A small repository gaining 200 stars therefore ranks above a huge one gaining as
 | 14d    | 80           |
 | 30d    | 150          |
 
-Windows only count complete UTC days: the current day is never included.
+Windows only count complete days: the current day is never included. GitHub's days follow US Pacific time, so a day is complete at 08:00 UTC in winter and 07:00 UTC in summer. Trends counts it from 09:00 UTC.
 
 Two views show the same ranking, always by descending trend score:
 
@@ -28,6 +28,25 @@ Two views show the same ranking, always by descending trend score:
 
 > [!NOTE]
 > GitHub has no list of every rising repository. Each day the collector measures up to 900 candidates found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs, so some risers can be missed.
+
+## Unusual activity compared to stars
+
+Stars usually come with forks, issues, pull requests and watchers. Trends compares them with the current stars of each repository, using these signals:
+
+- **Few forks**: fewer than 10 per 1,000 stars.
+- **Few issues and pull requests**: fewer than 5 per 1,000 stars, open or closed. Ignored when issues are disabled.
+- **Few watchers**: fewer than 0.5 per 1,000 stars.
+- **New owner**: a personal account created less than 30 days before the repository.
+
+| Level   | Rule                                                                                               | Effect                                                            |
+| ------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Suspect | Few forks and at least two other signals                                                           | Hidden from All and For you unless you show it, README not loaded |
+| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                           |
+
+Neither level changes the trend score.
+
+> [!IMPORTANT]
+> A level describes public counters. It proves nothing about a repository or its owner, and says nothing about the safety of its code. Honest projects can get one, such as new personal projects or repositories that people read rather than fork. Unusual repositories can also get none, because GitHub no longer shows who starred a repository and the other counters can be inflated too. A saved repository that is no longer trending keeps the level it had when you saved it, and Trends does not show its README.
 
 The project vocabulary is defined in the [glossary](GLOSSARY.md).
 

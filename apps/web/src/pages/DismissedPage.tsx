@@ -1,6 +1,7 @@
-import type { Repository } from '@grasdouble/trends_core';
+import type { Repository, TrendingRepository } from '@grasdouble/trends_core';
 
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
+import { NotCollectedNote } from '../repositories/NotCollectedNote.tsx';
 import { ReadmeButton, RemovalButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
@@ -9,10 +10,12 @@ import { PageHeader } from './PageHeader.tsx';
 
 export type DismissedPageProps = {
   dismissed: readonly Repository[];
+  /** Undefined until the data is loaded. */
+  currentById: ReadonlyMap<number, TrendingRepository> | undefined;
   actions: RepositoryActions;
 };
 
-export function DismissedPage({ dismissed, actions }: DismissedPageProps) {
+export function DismissedPage({ dismissed, currentById, actions }: DismissedPageProps) {
   return (
     <>
       <PageHeader
@@ -26,12 +29,20 @@ export function DismissedPage({ dismissed, actions }: DismissedPageProps) {
         />
       ) : (
         <RepositoryList label="Dismissed repositories" items={dismissed} getRepository={(repository) => repository}>
-          {(repository) => (
-            <RepositoryCard repository={repository}>
-              <RemovalButton iconLeft="plus" label="Restore" repository={repository} onRemove={actions.restore} />
-              <ReadmeButton repository={repository} actions={actions} />
-            </RepositoryCard>
-          )}
+          {(snapshot) => {
+            const current = currentById?.get(snapshot.id);
+            const repository = current ?? snapshot;
+            return (
+              <RepositoryCard
+                repository={repository}
+                isSnapshot={!current}
+                note={currentById && !current && <NotCollectedNote />}
+              >
+                <RemovalButton iconLeft="plus" label="Restore" repository={repository} onRemove={actions.restore} />
+                {current && <ReadmeButton repository={current} actions={actions} />}
+              </RepositoryCard>
+            );
+          }}
         </RepositoryList>
       )}
     </>

@@ -28,14 +28,22 @@ describe('measureTrend', () => {
   });
 
   it('looks at the previous week when the current day is a Sunday', () => {
-    const sunday = new Date('2026-12-27T00:00:00Z');
+    const sunday = new Date('2026-12-27T12:00:00Z');
     expect(measureTrend(10_000, history, '24h', sunday).gain).toBe(70);
     expect(measureTrend(10_000, history, '7d', sunday).gain).toBe(280);
   });
 
-  it('switches day at midnight UTC', () => {
-    expect(measureTrend(10_000, history, '24h', new Date('2026-12-27T23:59:59.999Z')).gain).toBe(70);
-    expect(measureTrend(10_000, history, '24h', new Date('2026-12-28T00:00:00Z')).gain).toBe(1);
+  it('counts a day from 09:00 UTC on the next day, once GitHub has closed it', () => {
+    expect(measureTrend(10_000, history, '24h', new Date('2026-12-28T08:59:59.999Z')).gain).toBe(70);
+    expect(measureTrend(10_000, history, '24h', new Date('2026-12-28T09:00:00Z')).gain).toBe(1);
+  });
+
+  it('leaves out the day still open after midnight UTC, but not from the stars since the window end', () => {
+    // Sunday is still open and already has 30 stars.
+    const open = [week('2026-12-27', [30, 0, 0, 0, 0, 0, 0]), week('2026-12-20', [0, 0, 0, 0, 0, 5, 70])];
+    const expected = { gain: 70, starsAtStart: 1_000 - 70 - 30, score: 70 / Math.sqrt(900) };
+    expect(measureTrend(1_000, open, '24h', new Date('2026-12-27T20:00:00Z'))).toEqual(expected);
+    expect(measureTrend(1_000, open, '24h', new Date('2026-12-28T00:18:00Z'))).toEqual(expected);
   });
 
   it('removes both the gain and the stars received since the window end from the starting stars', () => {
@@ -62,8 +70,8 @@ describe('measureTrend', () => {
   it('covers the longest window with HISTORY_WEEKS weeks whatever the current weekday', () => {
     const sundays = ['2026-12-27', '2026-12-20', '2026-12-13', '2026-12-06', '2026-11-29', '2026-11-22'];
     const oneStarPerDay = sundays.slice(0, HISTORY_WEEKS).map((sunday) => week(sunday, [1, 1, 1, 1, 1, 1, 1]));
-    for (let day = 27; day <= 33; day++) {
-      const now = new Date(Date.UTC(2026, 11, day, 12));
+    for (let hours = 9; hours < 9 + 7 * 24; hours++) {
+      const now = new Date(Date.UTC(2026, 11, 27, hours));
       for (const window of TREND_WINDOWS) {
         expect(measureTrend(10_000, oneStarPerDay, window, now).gain).toBe(WINDOW_DAYS[window]);
       }

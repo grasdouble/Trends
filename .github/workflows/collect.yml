@@ -2,8 +2,8 @@ name: Collect
 
 on:
   schedule:
-    # After midnight UTC, when the last day is complete, and off the busy start of the hour.
-    - cron: '17 3 * * *'
+    # After 09:00 UTC, when the last day of GitHub counts as complete, and off the busy start of the hour.
+    - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions: {}

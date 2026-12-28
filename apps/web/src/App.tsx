@@ -4,6 +4,7 @@ import type { IconName } from '@grasdouble/lufa_design-system';
 import type { Repository, TrendWindow } from '@grasdouble/trends_core';
 import { Icon, useTheme } from '@grasdouble/lufa_design-system';
 
+import type { RefreshOutcome } from './data/useTrendsData.ts';
 import type { Route } from './routing.ts';
 import type { ToastMessage } from './ui/Toast.tsx';
 import styles from './App.module.css';
@@ -29,12 +30,18 @@ const PAGES: readonly Page[] = [
   { route: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
+const REFRESH_MESSAGES: Readonly<Record<RefreshOutcome, string>> = {
+  updated: 'Newer data loaded',
+  unchanged: 'No newer data yet: it is collected once a day',
+  failed: 'The data could not be refreshed. Check your connection and try again.',
+};
+
 export function App() {
   // Applies the stored color mode, or the one of the system, to the document.
   useTheme();
   const route = useRoute();
   const { userState, problem } = useUserState();
-  const { trends, reload } = useTrendsData();
+  const { trends, reload, refresh, isRefreshing } = useTrendsData();
   /** Null until the user picks one: the default window applies. */
   const [pickedWindow, setPickedWindow] = useState<TrendWindow | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -42,10 +49,21 @@ export function App() {
   const closeToast = useCallback(() => setToast(null), []);
   const actions = useMemo(() => createRepositoryActions(setToast, setReadmeRepository), []);
 
+  const refreshAndTell = async () => {
+    if (isRefreshing) return;
+    setToast({ text: REFRESH_MESSAGES[await refresh()] });
+  };
+
   // For you and All are two views of the same page.
   const page = route === 'all' ? 'for-you' : route;
   const mainRef = usePageChange(page);
   const trending = trends.status === 'ready' ? trends.data.repositories : undefined;
+  const currentById = useMemo(
+    () => trending && new Map(trending.map((repository) => [repository.id, repository])),
+    [trending]
+  );
+
+  const currentReadmeRepository = readmeRepository && currentById?.get(readmeRepository.id);
 
   return (
     <div className={styles.app}>
@@ -79,17 +97,27 @@ export function App() {
             onWindowChange={setPickedWindow}
             trends={trends}
             onReload={reload}
+            onRefresh={() => void refreshAndTell()}
+            isRefreshing={isRefreshing}
             userState={userState}
             actions={actions}
           />
         )}
-        {route === 'saved' && <SavedPage saved={userState.saved} trending={trending} actions={actions} />}
-        {route === 'dismissed' && <DismissedPage dismissed={userState.dismissed} actions={actions} />}
+        {route === 'saved' && <SavedPage saved={userState.saved} currentById={currentById} actions={actions} />}
+        {route === 'dismissed' && (
+          <DismissedPage dismissed={userState.dismissed} currentById={currentById} actions={actions} />
+        )}
         {route === 'settings' && <SettingsPage userState={userState} trending={trending} />}
         {route === 'setup' && <SetupPage userState={userState} trending={trending} />}
       </main>
       <Toast message={toast} onClose={closeToast} />
-      {readmeRepository && <ReadmePanel repository={readmeRepository} onClose={() => setReadmeRepository(null)} />}
+      {readmeRepository && (
+        <ReadmePanel
+          repository={currentReadmeRepository ?? readmeRepository}
+          isCurrent={!!currentReadmeRepository}
+          onClose={() => setReadmeRepository(null)}
+        />
+      )}
     </div>
   );
 }

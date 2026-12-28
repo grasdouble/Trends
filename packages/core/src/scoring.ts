@@ -4,7 +4,7 @@ import { GAIN_FLOORS, TREND_WINDOWS, WINDOW_DAYS } from './window.ts';
 
 /** One entry of `GET /repos/{owner}/{repo}/stargazers/history`. */
 export type StarWeek = {
-  /** Unix seconds of the week start: Sunday 00:00 UTC. */
+  /** Unix seconds of Sunday 00:00 UTC. It names the week: its days neither start nor end at midnight UTC. */
   week: number;
   total: number;
   /** Stars per day, starting Sunday. */
@@ -14,16 +14,21 @@ export type StarWeek = {
 export type TrendMeasure = Trend & { starsAtStart: number };
 
 const DAY_SECONDS = 86_400;
+/**
+ * GitHub does not document when its days end. As measured in December 2026 they are US Pacific days: the one named
+ * after a date ends the next day at 08:00 UTC in winter and 07:00 UTC in summer. This covers both, plus an hour.
+ */
+const DAY_CLOSED_AFTER_SECONDS = 9 * 3_600;
 const MIN_SCORED_STARS = 100;
 
-/** Measures a window without applying its gain floor. `now` only serves to locate the current partial UTC day. */
+/** Measures a window without applying its gain floor. `now` only serves to leave out the days not closed yet. */
 export function measureTrend(
   currentStars: number,
   history: readonly StarWeek[],
   window: TrendWindow,
   now: Date
 ): TrendMeasure {
-  const windowEnd = Math.floor(now.getTime() / 1000 / DAY_SECONDS) * DAY_SECONDS;
+  const windowEnd = Math.floor((now.getTime() / 1000 - DAY_CLOSED_AFTER_SECONDS) / DAY_SECONDS) * DAY_SECONDS;
   const windowStart = windowEnd - WINDOW_DAYS[window] * DAY_SECONDS;
 
   let gain = 0;

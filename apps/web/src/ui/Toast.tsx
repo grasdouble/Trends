@@ -8,7 +8,7 @@ const DURATION_MS = 7_000;
 
 export type ToastMessage = {
   text: string;
-  onUndo: () => void;
+  onUndo?: () => void;
 };
 
 export type ToastProps = {
@@ -19,6 +19,7 @@ export type ToastProps = {
 
 /** Always rendered, so that its live region announces messages. To be replaced by https://github.com/grasdouble/Lufa-Design-System/issues/131 */
 export function Toast({ message, onClose }: ToastProps) {
+  const onUndo = message?.onUndo;
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(onClose, DURATION_MS);
@@ -30,16 +31,18 @@ export function Toast({ message, onClose }: ToastProps) {
       {message && (
         <div className={styles.toast}>
           <span className={styles.text}>{message.text}</span>
-          <Button
-            appearance="ghost"
-            size="sm"
-            onClick={() => {
-              message.onUndo();
-              onClose();
-            }}
-          >
-            Undo
-          </Button>
+          {onUndo && (
+            <Button
+              appearance="ghost"
+              size="sm"
+              onClick={() => {
+                onUndo();
+                onClose();
+              }}
+            >
+              Undo
+            </Button>
+          )}
         </div>
       )}
     </div>

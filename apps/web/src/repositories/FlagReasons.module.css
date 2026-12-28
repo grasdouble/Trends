@@ -1,0 +1,14 @@
+.summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.reasons {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.reasons + * {
+  margin-top: var(--lufa-semantic-ui-spacing-compact);
+}

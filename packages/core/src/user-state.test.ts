@@ -30,6 +30,12 @@ describe('saved and dismissed repositories', () => {
     expect(state.saved).toEqual([{ ...snapshot, id: 2 }, snapshot]);
   });
 
+  it('keeps the flag of a snapshot', () => {
+    const flagged: Repository = { ...snapshot, flag: { level: 'caution', reasons: ['few-forks', 'new-owner'] } };
+    expect(saveRepository(createUserState(), flagged).saved).toEqual([flagged]);
+    expect(dismissRepository(createUserState(), flagged).dismissed).toEqual([flagged]);
+  });
+
   it('refreshes the snapshot of a renamed repository instead of duplicating it', () => {
     const renamed = { ...snapshot, fullName: 'owner/renamed' };
     expect(dismissRepository(dismissRepository(createUserState(), snapshot), renamed).dismissed).toEqual([renamed]);
@@ -59,6 +65,17 @@ describe('importUserState', () => {
     expect(importUserState(exportUserState(createUserState()))).toEqual(createUserState());
   });
 
+  it('restores flags, and leaves out the missing ones', () => {
+    const flagged: Repository = {
+      ...snapshot,
+      id: 3,
+      flag: { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] },
+    };
+    const imported = importUserState(exportUserState({ ...state, saved: [flagged, snapshot], dismissed: [flagged] }));
+    expect(imported.saved).toStrictEqual([flagged, snapshot]);
+    expect(imported.dismissed).toStrictEqual([flagged]);
+  });
+
   it('drops unknown fields', () => {
     const trending = trendingRepository({ id: 1 });
     const imported = importUserState(JSON.stringify({ ...file, saved: [trending], extra: true }));
@@ -83,6 +100,10 @@ describe('importUserState', () => {
     ['a script url', { ...file, saved: [{ ...snapshot, url: 'javascript:alert(1)' }] }],
     ['a lookalike host', { ...file, saved: [{ ...snapshot, url: 'https://github.com.evil.test/owner/name' }] }],
     ['duplicate ids', { ...file, saved: [snapshot, snapshot] }],
+    ['a null flag', { ...file, saved: [{ ...snapshot, flag: null }] }],
+    ['an unknown flag level', { ...file, saved: [{ ...snapshot, flag: { level: 'other', reasons: [] } }] }],
+    ['a flag without reasons', { ...file, saved: [{ ...snapshot, flag: { level: 'suspect' } }] }],
+    ['an unknown reason', { ...file, saved: [{ ...snapshot, flag: { level: 'suspect', reasons: ['other'] } }] }],
   ])('rejects %s', (_, content) => {
     expect(() => importUserState(JSON.stringify(content))).toThrow(UserStateImportError);
   });

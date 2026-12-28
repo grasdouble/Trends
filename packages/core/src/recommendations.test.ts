@@ -4,7 +4,7 @@ import type { Profile } from './profile.ts';
 import type { Recommendation } from './recommendations.ts';
 import { trendingRepository } from './fixtures.ts';
 import { DEFAULT_PROFILE } from './profile.ts';
-import { rankTrending, selectAll, selectForYou } from './recommendations.ts';
+import { rankTrending, selectAll, selectForYou, withoutSuspects } from './recommendations.ts';
 
 const ids = (recommendations: Recommendation[]) => recommendations.map(({ repository }) => repository.id);
 const withScore = (id: number, score: number) => trendingRepository({ id, trends: { '7d': { gain: 50, score } } });
@@ -50,6 +50,19 @@ describe('selectAll', () => {
   it('removes dismissed repositories by id, even once renamed', () => {
     const dismissed = [trendingRepository({ id: 2, fullName: 'former-owner/former-name' })];
     expect(ids(selectAll(repositories, '7d', state({}, dismissed)))).toEqual([1, 3, 4]);
+  });
+});
+
+describe('withoutSuspects', () => {
+  it('removes Suspect repositories only, and keeps the ranking', () => {
+    const flagged = [
+      trendingRepository({ id: 1, flag: { level: 'suspect', reasons: ['few-forks', 'few-watchers', 'new-owner'] } }),
+      trendingRepository({ id: 2, flag: { level: 'caution', reasons: ['few-forks', 'new-owner'] } }),
+      trendingRepository({ id: 3 }),
+    ];
+    const all = selectAll(flagged, '7d', state({}));
+    expect(ids(all)).toEqual([1, 2, 3]);
+    expect(ids(withoutSuspects(all))).toEqual([2, 3]);
   });
 });
 

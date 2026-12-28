@@ -11,7 +11,7 @@ export type Candidate = {
 export type PoolEntry = Candidate & {
   /** ISO 8601 date-time of the last run in which a source returned the repository. */
   lastDiscoveredAt: string;
-  /** Best Trend score over all windows when last measured, 0 when it was not trending or never measured. */
+  /** Best Trend score over all windows when last measured, 0 when it was not trending, never measured or Suspect. */
   bestScore: number;
 };
 

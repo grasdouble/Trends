@@ -5,6 +5,7 @@ import { Alert, Button, Stack, Text, useTheme } from '@grasdouble/lufa_design-sy
 
 import type { ReadmeResult } from './fetch-readme.ts';
 import { formatTime } from '../format.ts';
+import { FlagAlert } from '../repositories/FlagReasons.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Prose } from '../ui/Prose.tsx';
 import { fetchReadme } from './fetch-readme.ts';
@@ -12,27 +13,13 @@ import { findSection, sanitizeReadme, SECTION_ATTRIBUTE } from './sanitize-readm
 
 export type ReadmePanelProps = {
   repository: Repository;
+  /** False once newer data has left the repository out while the panel was open: its flag may be out of date. */
+  isCurrent: boolean;
   onClose: () => void;
 };
 
-export function ReadmePanel({ repository, onClose }: ReadmePanelProps) {
-  const { fullName, url } = repository;
-  const [result, setResult] = useState<ReadmeResult | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchReadme(fullName, controller.signal).then(setResult, () => {
-      // Aborted: the panel no longer waits for this README.
-    });
-    return () => controller.abort();
-  }, [fullName, attempt]);
-
-  const retry = () => {
-    setResult(null);
-    setAttempt((count) => count + 1);
-  };
-
+export function ReadmePanel({ repository, isCurrent, onClose }: ReadmePanelProps) {
+  const { fullName, url, flag } = repository;
   return (
     <Dialog
       placement="side"
@@ -52,12 +39,41 @@ export function ReadmePanel({ repository, onClose }: ReadmePanelProps) {
         </Button>
       }
     >
-      {result?.status === 'ready' ? (
-        <ReadmeContent html={result.html} fullName={fullName} />
-      ) : (
-        <ReadmeStatus result={result} onRetry={retry} />
-      )}
+      <Stack>
+        {flag && <FlagAlert flag={flag} />}
+        {/* A Suspect repository must not get its links into the app: its README is not even requested. */}
+        {flag?.level !== 'suspect' &&
+          (isCurrent ? (
+            <Readme key={fullName} fullName={fullName} />
+          ) : (
+            <Alert>This repository is no longer in the collected data. Read its README on GitHub.</Alert>
+          ))}
+      </Stack>
     </Dialog>
+  );
+}
+
+function Readme({ fullName }: { fullName: string }) {
+  const [result, setResult] = useState<ReadmeResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchReadme(fullName, controller.signal).then(setResult, () => {
+      // Aborted: the panel no longer waits for this README.
+    });
+    return () => controller.abort();
+  }, [fullName, attempt]);
+
+  const retry = () => {
+    setResult(null);
+    setAttempt((count) => count + 1);
+  };
+
+  return result?.status === 'ready' ? (
+    <ReadmeContent html={result.html} fullName={fullName} />
+  ) : (
+    <ReadmeStatus result={result} onRetry={retry} />
   );
 }
 

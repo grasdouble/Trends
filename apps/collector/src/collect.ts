@@ -63,8 +63,11 @@ export async function collect(options: CollectOptions): Promise<Collected> {
 
   return {
     trends,
-    // Repositories that could not be measured keep their previous score.
-    pool: eligible.map((entry) => ({ ...entry, bestScore: scores.get(entry.id) ?? entry.bestScore })),
+    // Repositories that could not be measured keep their previous score. Suspect ones are the first to leave the pool.
+    pool: eligible.map((entry) => {
+      const isSuspect = repositories.get(entry.id)?.flag?.level === 'suspect';
+      return { ...entry, bestScore: isSuspect ? 0 : (scores.get(entry.id) ?? entry.bestScore) };
+    }),
     counts: {
       trendingPage: fromTrendingPage.length,
       searched: fromSearch.length,

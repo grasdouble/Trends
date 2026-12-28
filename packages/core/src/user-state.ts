@@ -1,6 +1,8 @@
+import type { Flag, FlagLevel, FlagReason } from './flag.ts';
 import type { Profile, RepositoryCriteria } from './profile.ts';
 import type { Repository } from './repository.ts';
 import type { TrendWindow } from './window.ts';
+import { FLAG_LEVELS, FLAG_REASONS } from './flag.ts';
 import { DEFAULT_PROFILE } from './profile.ts';
 import { TREND_WINDOWS } from './window.ts';
 
@@ -66,8 +68,8 @@ function without(repositories: Repository[], id: number): Repository[] {
 }
 
 /** Drops anything beyond the snapshot, such as the trends of a trending repository. */
-function toSnapshot({ id, fullName, url, description, language, topics, stars }: Repository): Repository {
-  return { id, fullName, url, description, language, topics, stars };
+function toSnapshot({ id, fullName, url, description, language, topics, stars, flag }: Repository): Repository {
+  return { id, fullName, url, description, language, topics, stars, ...(flag && { flag }) };
 }
 
 function fail(path: string, expected: string): never {
@@ -119,6 +121,18 @@ function readRepositories(value: unknown, path: string): Repository[] {
   return repositories;
 }
 
+function readFlag(value: unknown, path: string): Flag {
+  const flag = readObject(value, path);
+  const level = flag.level as FlagLevel;
+  if (!FLAG_LEVELS.includes(level)) fail(`${path}.level`, `one of ${FLAG_LEVELS.join(', ')}`);
+  return { level, reasons: readArray(flag.reasons, `${path}.reasons`, readFlagReason) };
+}
+
+function readFlagReason(value: unknown, path: string): FlagReason {
+  if (!FLAG_REASONS.includes(value as FlagReason)) fail(path, `one of ${FLAG_REASONS.join(', ')}`);
+  return value as FlagReason;
+}
+
 function readRepository(value: unknown, path: string): Repository {
   const repository = readObject(value, path);
   const url = readString(repository.url, `${path}.url`);
@@ -134,5 +148,7 @@ function readRepository(value: unknown, path: string): Repository {
     language: language === null ? null : readString(language, `${path}.language`),
     topics: readArray(repository.topics, `${path}.topics`, readString),
     stars: readInteger(repository.stars, `${path}.stars`, 0),
+    // Absent from the files exported before flags existed, and from repositories without one.
+    ...(repository.flag !== undefined && { flag: readFlag(repository.flag, `${path}.flag`) }),
   };
 }

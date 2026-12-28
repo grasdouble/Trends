@@ -9,7 +9,8 @@ type SearchQuery = { qualifiers: string; sort: 'stars' | 'updated'; count: numbe
  * results trending in at least one window, sampled on 40 results per query in December 2026):
  *
  * - Young repositories with many stars necessarily gained them recently. The star floor grows with the age (yield above
- *   95 %).
+ *   95 %). In the first week, repositories without any fork are left out: a single batch of similar ones can otherwise
+ *   fill the results.
  * - For established repositories total stars say little, but GitHub refreshes the `updated` date when a repository is
  *   starred or pushed to: sorting on it surfaces active ones, and different ones every day, which the retained pool then
  *   accumulates. The yield falls with size (95 % above 20k stars, 65 % above 5k, 30 % above 1k, under 10 % below), hence
@@ -21,7 +22,7 @@ export function searchQueries(now: Date): SearchQuery[] {
   const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
   const established = `pushed:>=${daysAgo(2)} created:<${daysAgo(180)}`;
   return [
-    { qualifiers: `created:>=${daysAgo(7)} stars:>=50`, sort: 'stars', count: 100 },
+    { qualifiers: `created:>=${daysAgo(7)} stars:>=50 forks:>0`, sort: 'stars', count: 100 },
     { qualifiers: `created:${daysAgo(30)}..${daysAgo(8)} stars:>=100`, sort: 'stars', count: 100 },
     { qualifiers: `created:${daysAgo(180)}..${daysAgo(31)} stars:>=300`, sort: 'stars', count: 100 },
     { qualifiers: `${established} stars:>20000`, sort: 'updated', count: 100 },

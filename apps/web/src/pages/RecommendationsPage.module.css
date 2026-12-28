@@ -10,8 +10,25 @@
   margin-bottom: var(--lufa-semantic-ui-spacing-default);
 }
 
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  align-items: center;
+}
+
 .count {
   margin-bottom: var(--lufa-semantic-ui-spacing-compact);
+}
+
+/* Tall enough for a finger. */
+.smallButton {
+  min-height: 2.5rem;
+}
+
+.smallButton[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .emptyActions {

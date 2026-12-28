@@ -1,7 +1,8 @@
 import type { Repository, TrendingRepository } from '@grasdouble/trends_core';
-import { Badge, Text } from '@grasdouble/lufa_design-system';
+import { Badge } from '@grasdouble/lufa_design-system';
 
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
+import { NotCollectedNote } from '../repositories/NotCollectedNote.tsx';
 import { ReadmeButton, RemovalButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
@@ -11,12 +12,11 @@ import { PageHeader } from './PageHeader.tsx';
 export type SavedPageProps = {
   saved: readonly Repository[];
   /** Undefined until the data is loaded. */
-  trending: readonly TrendingRepository[] | undefined;
+  currentById: ReadonlyMap<number, TrendingRepository> | undefined;
   actions: RepositoryActions;
 };
 
-export function SavedPage({ saved, trending, actions }: SavedPageProps) {
-  const trendingById = new Map(trending?.map((repository) => [repository.id, repository]));
+export function SavedPage({ saved, currentById, actions }: SavedPageProps) {
   return (
     <>
       <PageHeader title="Saved" description="The repositories you keep, trending or not." />
@@ -25,10 +25,11 @@ export function SavedPage({ saved, trending, actions }: SavedPageProps) {
       ) : (
         <RepositoryList label="Saved repositories" items={saved} getRepository={(repository) => repository}>
           {(snapshot) => {
-            const current = trendingById.get(snapshot.id);
+            const current = currentById?.get(snapshot.id);
             return (
               <RepositoryCard
                 repository={current ?? snapshot}
+                isSnapshot={!current}
                 note={
                   current ? (
                     <div>
@@ -37,16 +38,12 @@ export function SavedPage({ saved, trending, actions }: SavedPageProps) {
                       </Badge>
                     </div>
                   ) : (
-                    trending && (
-                      <Text variant="caption" color="secondary">
-                        No longer trending: shown as it was when you saved it.
-                      </Text>
-                    )
+                    currentById && <NotCollectedNote />
                   )
                 }
               >
                 <RemovalButton iconLeft="x" label="Remove" repository={snapshot} onRemove={actions.unsave} />
-                <ReadmeButton repository={current ?? snapshot} actions={actions} />
+                {current && <ReadmeButton repository={current} actions={actions} />}
               </RepositoryCard>
             );
           }}

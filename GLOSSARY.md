@@ -28,6 +28,14 @@ _Avoid_: Rank, rating, velocity
 The tastes (languages and topics) and exclusions a **User** declares during setup and can change later. Tastes select what **For you** shows; exclusions remove repositories from every view. Neither changes the ranking.
 _Avoid_: Preferences, account
 
+**Suspect**:
+The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All** and **For you** unless the **User** asks to see it, and its **Trend score** does not change.
+_Avoid_: Fake, bought, fraudulent, spam
+
+**Caution**:
+The level of a **Repository** with weaker signs of unusual activity compared to its stars than a **Suspect** one. It stays visible, with a warning.
+_Avoid_: Suspicious, risky, unsafe
+
 **Recommendation**:
 A **Trending** **Repository** presented to a **User**, ranked by **Trend score**. A repository that is not trending is never a recommendation.
 _Avoid_: Suggestion, result
@@ -41,9 +49,9 @@ A **Repository** the **User** rejects. It is never a **Recommendation** again, e
 _Avoid_: Hidden, ignored, blocked
 
 **All**:
-The view of every **Trending** **Repository**, minus the ones the **Profile** excludes and the **Dismissed** ones.
+The view of every **Trending** **Repository**, minus the ones the **Profile** excludes and the **Dismissed** ones. **Suspect** ones are hidden unless the **User** asks to see them.
 _Avoid_: Global, explore
 
 **For you**:
-The view of the **Trending** repositories that match the **User**'s tastes.
+The part of **All** that matches the **User**'s tastes.
 _Avoid_: Personalized, feed

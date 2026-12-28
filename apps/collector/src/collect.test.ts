@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PoolEntry } from './pool.ts';
 import { collect } from './collect.ts';
 import { GitHubClient } from './github-client.ts';
+import { selectPool } from './pool.ts';
 
 const now = new Date('2026-12-28T03:00:00Z');
 const lastWeek = {
@@ -11,7 +12,13 @@ const lastWeek = {
   days: [100, 100, 100, 100, 100, 100, 100],
 };
 
-type FakeRepository = { archived?: boolean; missing?: boolean; history?: () => Response };
+type FakeRepository = {
+  archived?: boolean;
+  missing?: boolean;
+  /** Without activity; the owner is an organization unless its account has a creation date. */
+  inactive?: { ownerCreatedAt?: string; hasIssuesEnabled?: boolean };
+  history?: () => Response;
+};
 
 /** GitHub API where every search returns all the given repositories. */
 function fakeGitHub(repositories: Record<number, FakeRepository>) {
@@ -39,6 +46,13 @@ function fakeGitHub(repositories: Record<number, FakeRepository>) {
           isArchived: repository.archived ?? false,
           primaryLanguage: null,
           repositoryTopics: { nodes: [] },
+          createdAt: '2026-12-20T00:00:00Z',
+          forkCount: repository.inactive ? 0 : 1_000,
+          hasIssuesEnabled: repository.inactive?.hasIssuesEnabled ?? true,
+          issues: { totalCount: repository.inactive ? 0 : 50 },
+          pullRequests: { totalCount: repository.inactive ? 0 : 50 },
+          watchers: { totalCount: repository.inactive ? 0 : 50 },
+          owner: repository.inactive?.ownerCreatedAt ? { createdAt: repository.inactive.ownerCreatedAt } : {},
         };
       });
       return Response.json({ data: { nodes }, errors });
@@ -100,6 +114,36 @@ describe('collect', () => {
     expect(trends.repositories).toHaveLength(30);
     expect(pool).toHaveLength(40);
     expect(historyRequests.length).toBeLessThan(40);
+  });
+
+  it('publishes flags computed from the metadata', async () => {
+    const { github } = fakeGitHub({
+      1: {},
+      2: { inactive: {} },
+      3: { inactive: { hasIssuesEnabled: false } },
+      4: { inactive: { hasIssuesEnabled: false, ownerCreatedAt: '2026-12-19T00:00:00Z' } },
+    });
+    const { trends } = await run(github);
+    expect(trends.repositories.map(({ flag }) => flag)).toEqual([
+      undefined,
+      { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] },
+      { level: 'caution', reasons: ['few-forks', 'few-watchers'] },
+      { level: 'suspect', reasons: ['few-forks', 'few-watchers', 'new-owner'] },
+    ]);
+  });
+
+  it('measures Suspect repositories but evicts them from the pool first', async () => {
+    const { github, historyRequests } = fakeGitHub({
+      1: { inactive: {} },
+      2: {},
+      3: { inactive: {}, history: failing(404) },
+    });
+    const previous = { id: 3, nodeId: '3', lastDiscoveredAt: '2026-12-27T03:00:00.000Z', bestScore: 99 };
+    const { trends, pool } = await run(github, [previous]);
+    expect(historyRequests).toEqual([1, 2, 3]);
+    expect(trends.repositories.map(({ id }) => id)).toEqual([1, 2]);
+    expect(pool.filter(({ bestScore }) => bestScore === 0).map(({ id }) => id)).toEqual([1, 3]);
+    expect(selectPool({ discovered: [], previous: pool, now, limit: 1 }).map(({ id }) => id)).toEqual([2]);
   });
 
   it('fails when most repositories could not be measured', async () => {
