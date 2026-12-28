@@ -38,6 +38,11 @@ export function withoutSuspects(recommendations: readonly Recommendation[]): Rec
   return recommendations.filter(({ repository }) => repository.flag?.level !== 'suspect');
 }
 
+/** What the **Suspect**-only mode shows: the **Suspect** ones, ranking kept. */
+export function onlySuspects(recommendations: readonly Recommendation[]): Recommendation[] {
+  return recommendations.filter(({ repository }) => repository.flag?.level === 'suspect');
+}
+
 /** The **For you** view: the part of **All** matching any taste; empty without tastes. */
 export function selectForYou(
   repositories: readonly TrendingRepository[],

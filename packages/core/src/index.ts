@@ -4,7 +4,14 @@ export { computeFlag, type ActivitySignals, type Flag, type FlagLevel, type Flag
 export { computeTrends, measureTrend, type StarWeek, type TrendMeasure } from './scoring.ts';
 export { buildTrendsData, type MeasuredRepository } from './trends-data.ts';
 export { DEFAULT_PROFILE, hasTastes, type Profile, type RepositoryCriteria } from './profile.ts';
-export { rankTrending, selectAll, selectForYou, withoutSuspects, type Recommendation } from './recommendations.ts';
+export {
+  onlySuspects,
+  rankTrending,
+  selectAll,
+  selectForYou,
+  withoutSuspects,
+  type Recommendation,
+} from './recommendations.ts';
 export {
   createUserState,
   dismissRepository,

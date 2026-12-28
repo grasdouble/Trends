@@ -42,10 +42,10 @@ Stars usually come with forks, issues, pull requests and watchers. Trends compar
 - **Few watchers**: fewer than 0.5 per 1,000 stars.
 - **New owner**: a personal account created less than 30 days before the repository.
 
-| Level   | Rule                                                                                               | Effect                                                            |
-| ------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Suspect | Few forks and at least two other signals                                                           | Hidden from All and For you unless you show it, README not loaded |
-| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                           |
+| Level   | Rule                                                                                               | Effect                                                                   |
+| ------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Suspect | Few forks and at least two other signals                                                           | Hidden from All and For you unless you show only them, README not loaded |
+| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                  |
 
 Neither level changes the trend score.
 

@@ -2,7 +2,14 @@ import { useMemo, useState } from 'react';
 
 import type { TrendingRepository, TrendsData, TrendWindow, UserState } from '@grasdouble/trends_core';
 import { Alert, Button, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
-import { hasTastes, selectAll, selectForYou, TREND_WINDOWS, withoutSuspects } from '@grasdouble/trends_core';
+import {
+  hasTastes,
+  onlySuspects,
+  selectAll,
+  selectForYou,
+  TREND_WINDOWS,
+  withoutSuspects,
+} from '@grasdouble/trends_core';
 
 import type { PastDay } from '../data/usePastDay.ts';
 import type { TrendsDataState } from '../data/useTrendsData.ts';
@@ -52,7 +59,7 @@ export type RecommendationsPageProps = {
 export function RecommendationsPage(props: RecommendationsPageProps) {
   const { view, window, onWindowChange, trends, pastDays, pastDay, onDayChange, onReload } = props;
   const { onRefresh, isRefreshing } = props;
-  const [showSuspects, setShowSuspects] = useState(false);
+  const [suspectsOnly, setSuspectsOnly] = useState(false);
   const ranking = pastDay?.ranking ?? trends;
   return (
     <>
@@ -103,8 +110,8 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
             {...props}
             data={ranking.data}
             isStale={!pastDay && trends.status === 'ready' && trends.isStale}
-            showSuspects={showSuspects}
-            onShowSuspectsChange={setShowSuspects}
+            suspectsOnly={suspectsOnly}
+            onSuspectsOnlyChange={setSuspectsOnly}
           />
         ) : pastDay ? (
           <PastDayStatus status={ranking.status} onRetry={pastDay.retry} />
@@ -184,13 +191,13 @@ function Recommendations({
   currentById,
   userState,
   actions,
-  showSuspects,
-  onShowSuspectsChange,
+  suspectsOnly,
+  onSuspectsOnlyChange,
 }: Pick<RecommendationsPageProps, 'view' | 'window' | 'currentById' | 'userState' | 'actions'> & {
   data: TrendsData;
   isStale: boolean;
-  showSuspects: boolean;
-  onShowSuspectsChange: (showSuspects: boolean) => void;
+  suspectsOnly: boolean;
+  onSuspectsOnlyChange: (suspectsOnly: boolean) => void;
 }) {
   const { generatedAt, repositories } = data;
   const { profile, saved, dismissed } = userState;
@@ -199,42 +206,58 @@ function Recommendations({
     [view, repositories, window, profile, dismissed]
   );
   const unsuspected = useMemo(() => withoutSuspects(all), [all]);
-  const recommendations = showSuspects ? all : unsuspected;
-  const suspectCount = all.length - unsuspected.length;
+  const suspects = useMemo(() => onlySuspects(all), [all]);
+  const recommendations = suspectsOnly ? suspects : unsuspected;
+  const suspectCount = suspects.length;
   const savedIds = useMemo(() => new Set(saved.map(({ id }) => id)), [saved]);
+
+  const emptyState = () => {
+    if (suspectsOnly) {
+      return (
+        <EmptyState
+          title="No Suspect repository in this window"
+          description="This view has no Suspect repository for this window and day. Back to all, or try another window."
+        />
+      );
+    }
+    if (all.length === 0) return <NoRecommendation view={view} profile={profile} />;
+    return (
+      <EmptyState
+        title="Only Suspect repositories in this window"
+        description="Their activity is unusual compared to their stars, so they are hidden. Show only Suspect repositories, or try another window."
+      />
+    );
+  };
 
   return (
     <>
       <div className={styles.summary}>
         <div>
-          {all.length > 0 && (
+          {(suspectsOnly || all.length > 0) && (
             <Text role="status" variant="caption" color="secondary">
-              {formatCount(recommendations.length, 'repository', 'repositories')}
-              {suspectCount > 0 && `, ${formatInteger(suspectCount)} Suspect ${showSuspects ? 'included' : 'hidden'}`}
+              {suspectsOnly
+                ? `${formatCount(suspectCount, 'Suspect repository', 'Suspect repositories')} shown`
+                : formatCount(unsuspected.length, 'repository', 'repositories') +
+                  (suspectCount > 0 ? `, ${formatInteger(suspectCount)} Suspect hidden` : '')}
             </Text>
           )}
           <DataDate generatedAt={generatedAt} isStale={isStale} />
         </div>
-        {suspectCount > 0 && (
+        {(suspectsOnly || suspectCount > 0) && (
           <Button
             appearance="outline"
             variant="neutral"
             size="sm"
-            iconLeft={showSuspects ? 'eye-off' : 'eye'}
+            iconLeft={suspectsOnly ? 'eye-off' : 'eye'}
             className={styles.smallButton}
-            onClick={() => onShowSuspectsChange(!showSuspects)}
+            onClick={() => onSuspectsOnlyChange(!suspectsOnly)}
           >
-            {showSuspects ? 'Hide Suspect' : 'Show Suspect'}
+            {suspectsOnly ? 'Back to all' : 'Show only Suspect'}
           </Button>
         )}
       </div>
-      {all.length === 0 ? (
-        <NoRecommendation view={view} profile={profile} />
-      ) : recommendations.length === 0 ? (
-        <EmptyState
-          title="Only Suspect repositories in this window"
-          description="Their activity is unusual compared to their stars, so they are hidden. Show them, or try another window."
-        />
+      {recommendations.length === 0 ? (
+        emptyState()
       ) : (
         <RepositoryList
           key={`${view} ${window} ${generatedAt.slice(0, 10)}`}

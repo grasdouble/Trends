@@ -91,6 +91,14 @@ const readmeRequests = () => requests.filter((url) => url.includes('api.github.c
 
 const hasReadmeButton = () => document.querySelector('button[aria-label^="README of"]') !== null;
 
+async function chooseWindow(label: string) {
+  const input = [...document.querySelectorAll('label')]
+    .find((element) => element.textContent === label)
+    ?.querySelector('input');
+  if (!input) throw new Error(`No window "${label}"`);
+  await settle(() => input.click());
+}
+
 async function click(name: string) {
   const button = [...document.querySelectorAll('button')].find(
     (element) => (element.getAttribute('aria-label') ?? element.textContent) === name
@@ -158,24 +166,39 @@ it('hides Suspect repositories until asked, and explains both levels', async () 
   expect(document.body.textContent).toContain('2 repositories, 1 Suspect hidden');
   expect(document.querySelector('article')?.textContent).toContain('Few forks for this number of stars');
 
-  await click('Show Suspect');
-  expect(names()).toEqual(['owner/suspect', 'owner/caution', 'owner/plain']);
-  await click('Hide Suspect');
+  await click('Show only Suspect');
+  expect(names()).toEqual(['owner/suspect']);
+  expect(document.body.textContent).toContain('1 Suspect repository shown');
+  await click('Back to all');
   expect(names()).toEqual(['owner/caution', 'owner/plain']);
 });
 
-it('offers to show the Suspect repositories when a view has nothing else', async () => {
+it('offers to show only the Suspect repositories when a view has nothing else', async () => {
   published = [repository(1, 'suspect', SUSPECT)];
   await open('#/all');
   expect(document.body.textContent).toContain('Only Suspect repositories in this window');
-  await click('Show Suspect');
+  await click('Show only Suspect');
   expect(names()).toEqual(['owner/suspect']);
+});
+
+it('keeps a way out when the Suspect-only mode has nothing in the new window', async () => {
+  published = [repository(1, 'suspect', SUSPECT), repository(2, 'plain')];
+  await open('#/all');
+  await click('Show only Suspect');
+  expect(names()).toEqual(['owner/suspect']);
+
+  await chooseWindow('14 days');
+  expect(names()).toEqual([]);
+  expect(document.body.textContent).toContain('No Suspect repository in this window');
+  await click('Back to all');
+  await chooseWindow('7 days');
+  expect(names()).toEqual(['owner/plain']);
 });
 
 it('never requests the README of a Suspect repository', async () => {
   published = [repository(1, 'suspect', SUSPECT)];
   await open('#/all');
-  await click('Show Suspect');
+  await click('Show only Suspect');
   await click('README of owner/suspect');
   expect(dialog()?.textContent).toContain('Suspect: unusual activity compared to stars');
   expect([...(dialog()?.querySelectorAll('a') ?? [])].map(({ href }) => href)).toEqual([

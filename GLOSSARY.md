@@ -29,7 +29,7 @@ The tastes (languages and topics) and exclusions a **User** can declare, and cha
 _Avoid_: Preferences, account
 
 **Suspect**:
-The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All** and **For you** unless the **User** asks to see it, and its **Trend score** does not change.
+The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All** and **For you** unless the **User** asks to see only the **Suspect** ones, and its **Trend score** does not change.
 _Avoid_: Fake, bought, fraudulent, spam
 
 **Caution**:
@@ -53,9 +53,9 @@ A **Repository** the **User** rejects. It is never a **Recommendation** again, e
 _Avoid_: Hidden, ignored, blocked
 
 **All**:
-The view of every **Trending** **Repository**, minus the ones the **Profile** excludes and the **Dismissed** ones. **Suspect** ones are hidden unless the **User** asks to see them.
+The view of every **Trending** **Repository**, minus the ones the **Profile** excludes and the **Dismissed** ones. **Suspect** ones are hidden unless the **User** asks to see only them.
 _Avoid_: Global, explore
 
 **For you**:
-The part of **All** that matches the **User**'s tastes.
+The part of **All** that matches the **User**'s tastes. Like **All**, it hides **Suspect** ones unless the **User** asks to see only them.
 _Avoid_: Personalized, feed
