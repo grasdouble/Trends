@@ -20,6 +20,10 @@ export const DEFAULT_PROFILE: Profile = {
   defaultWindow: '7d',
 };
 
+export function hasTastes({ tastes }: Profile): boolean {
+  return tastes.languages.length + tastes.topics.length > 0;
+}
+
 /** Case-insensitive predicate: true when the language or any topic of a repository is listed. */
 export function createMatcher(criteria: RepositoryCriteria): (repository: Repository) => boolean {
   const languages = new Set(criteria.languages.map((language) => language.toLowerCase()));

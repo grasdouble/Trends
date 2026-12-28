@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 
-import type { TrendWindow, UserState } from '@grasdouble/trends_core';
-import { Alert, Button, Text } from '@grasdouble/lufa_design-system';
-import { selectAll, selectForYou, TREND_WINDOWS, withoutSuspects } from '@grasdouble/trends_core';
+import type { TrendingRepository, TrendsData, TrendWindow, UserState } from '@grasdouble/trends_core';
+import { Alert, Button, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
+import { hasTastes, selectAll, selectForYou, TREND_WINDOWS, withoutSuspects } from '@grasdouble/trends_core';
 
+import type { PastDay } from '../data/usePastDay.ts';
 import type { TrendsDataState } from '../data/useTrendsData.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
-import { formatCount, formatDateTime, formatInteger, WINDOW_LABELS } from '../format.ts';
+import { formatCount, formatDateTime, formatDay, formatInteger, WINDOW_LABELS } from '../format.ts';
+import { InstallHint } from '../install/InstallHint.tsx';
 import { ReadmeButton, RemovalButton, SaveButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
@@ -14,6 +16,7 @@ import { navigate, routeHref } from '../routing.ts';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { Tabs } from '../ui/Tabs.tsx';
+import { DayPicker } from './DayPicker.tsx';
 import styles from './RecommendationsPage.module.css';
 
 type View = 'for-you' | 'all';
@@ -29,7 +32,16 @@ export type RecommendationsPageProps = {
   view: View;
   window: TrendWindow;
   onWindowChange: (window: TrendWindow) => void;
+  /** The latest data. */
   trends: TrendsDataState;
+  /** Repositories of the latest data; undefined until it is loaded. */
+  currentById: ReadonlyMap<number, TrendingRepository> | undefined;
+  /** Most recent first; empty without history. */
+  pastDays: readonly string[];
+  /** The past day on display; `null` for the latest. */
+  pastDay: PastDay | null;
+  /** `null` for the latest. */
+  onDayChange: (day: string | null) => void;
   onReload: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
@@ -38,23 +50,27 @@ export type RecommendationsPageProps = {
 };
 
 export function RecommendationsPage(props: RecommendationsPageProps) {
-  const { view, window, onWindowChange, trends, onReload, onRefresh, isRefreshing } = props;
+  const { view, window, onWindowChange, trends, pastDays, pastDay, onDayChange, onReload } = props;
+  const { onRefresh, isRefreshing } = props;
   const [showSuspects, setShowSuspects] = useState(false);
+  const ranking = pastDay?.ranking ?? trends;
   return (
     <>
-      <Text as="h1" variant="h3" weight="semibold" className={styles.title}>
-        Trending repositories
-      </Text>
+      <InstallHint />
+      <VisuallyHidden as="h1">Trending repositories</VisuallyHidden>
       <Tabs label="View" tabs={VIEWS} value={view} onChange={navigate}>
         <div className={styles.toolbar}>
           <SegmentedControl label="Window" options={WINDOW_OPTIONS} value={window} onChange={onWindowChange} />
-          <Text variant="body-small" color="secondary">
-            Ranked by Trend score: stars gained relative to the size of the repository.
-            {window === '24h' && ' 24h is the last complete day, as GitHub counts days.'}
-          </Text>
           {trends.status === 'ready' && (
-            <div className={styles.row}>
-              <DataDate generatedAt={trends.data.generatedAt} isStale={trends.isStale} />
+            <div className={styles.data}>
+              {pastDays.length > 0 && (
+                <DayPicker
+                  latestDay={trends.data.generatedAt.slice(0, 10)}
+                  pastDays={pastDays}
+                  value={pastDay?.day ?? null}
+                  onChange={onDayChange}
+                />
+              )}
               {/* Not disabled while refreshing: that would drop the keyboard focus. */}
               <Button
                 appearance="outline"
@@ -68,16 +84,32 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
               </Button>
             </div>
           )}
+          {window === '24h' && (
+            <Text variant="body-small" color="secondary" className={styles.wide}>
+              24h is the last complete GitHub day before the collection.
+            </Text>
+          )}
+          {pastDay && (
+            <Alert className={`${styles.wide} ${styles.pastDay}`}>
+              <span>Past day: {formatDay(pastDay.day)}</span>
+              <Button appearance="ghost" variant="info" size="sm" onClick={() => onDayChange(null)}>
+                Back to latest
+              </Button>
+            </Alert>
+          )}
         </div>
-        {trends.status === 'ready' ? (
+        {ranking.status === 'ready' ? (
           <Recommendations
             {...props}
-            repositories={trends.data.repositories}
+            data={ranking.data}
+            isStale={!pastDay && trends.status === 'ready' && trends.isStale}
             showSuspects={showSuspects}
             onShowSuspectsChange={setShowSuspects}
           />
+        ) : pastDay ? (
+          <PastDayStatus status={ranking.status} onRetry={pastDay.retry} />
         ) : (
-          <TrendsStatus status={trends.status} onReload={onReload} />
+          <TrendsStatus status={ranking.status} onReload={onReload} />
         )}
       </Tabs>
     </>
@@ -89,20 +121,41 @@ function DataDate({ generatedAt, isStale }: { generatedAt: string; isStale: bool
   return isStale ? (
     <Alert variant="warning">The data is more than 48 hours old: it was collected on {date}.</Alert>
   ) : (
-    <Text variant="body-small" color="secondary">
-      Data collected on {date}
+    <Text variant="caption" color="secondary">
+      Collected on {date}
+    </Text>
+  );
+}
+
+function PastDayStatus({ status, onRetry }: { status: 'loading' | 'missing' | 'error'; onRetry: () => void }) {
+  if (status === 'loading') return <Loading />;
+  return (
+    <EmptyState
+      title={status === 'missing' ? 'This day is not available' : 'This day could not be loaded'}
+      description={
+        status === 'missing'
+          ? 'Its ranking is no longer published. Choose another day or go back to the latest.'
+          : 'Check your connection and try again, or go back to the latest.'
+      }
+      action={
+        <Button appearance="outline" variant="neutral" onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    />
+  );
+}
+
+function Loading() {
+  return (
+    <Text role="status" color="secondary" align="center">
+      Loading the trending repositories…
     </Text>
   );
 }
 
 function TrendsStatus({ status, onReload }: { status: 'loading' | 'missing' | 'error'; onReload: () => void }) {
-  if (status === 'loading') {
-    return (
-      <Text role="status" color="secondary" align="center">
-        Loading the trending repositories…
-      </Text>
-    );
-  }
+  if (status === 'loading') return <Loading />;
   const reloadButton = (
     <Button appearance="outline" variant="neutral" onClick={onReload}>
       Try again
@@ -126,16 +179,20 @@ function TrendsStatus({ status, onReload }: { status: 'loading' | 'missing' | 'e
 function Recommendations({
   view,
   window,
-  repositories,
+  data,
+  isStale,
+  currentById,
   userState,
   actions,
   showSuspects,
   onShowSuspectsChange,
-}: Pick<RecommendationsPageProps, 'view' | 'window' | 'userState' | 'actions'> & {
-  repositories: Parameters<typeof selectAll>[0];
+}: Pick<RecommendationsPageProps, 'view' | 'window' | 'currentById' | 'userState' | 'actions'> & {
+  data: TrendsData;
+  isStale: boolean;
   showSuspects: boolean;
   onShowSuspectsChange: (showSuspects: boolean) => void;
 }) {
+  const { generatedAt, repositories } = data;
   const { profile, saved, dismissed } = userState;
   const all = useMemo(
     () => (view === 'all' ? selectAll : selectForYou)(repositories, window, { profile, dismissed }),
@@ -146,15 +203,18 @@ function Recommendations({
   const suspectCount = all.length - unsuspected.length;
   const savedIds = useMemo(() => new Set(saved.map(({ id }) => id)), [saved]);
 
-  if (all.length === 0) return <NoRecommendation view={view} profile={profile} />;
-
   return (
     <>
-      <div className={`${styles.row} ${styles.count}`}>
-        <Text role="status" variant="body-small" color="secondary">
-          {formatCount(recommendations.length, 'repository', 'repositories')}
-          {suspectCount > 0 && `, ${formatInteger(suspectCount)} Suspect ${showSuspects ? 'included' : 'hidden'}`}
-        </Text>
+      <div className={styles.summary}>
+        <div>
+          {all.length > 0 && (
+            <Text role="status" variant="caption" color="secondary">
+              {formatCount(recommendations.length, 'repository', 'repositories')}
+              {suspectCount > 0 && `, ${formatInteger(suspectCount)} Suspect ${showSuspects ? 'included' : 'hidden'}`}
+            </Text>
+          )}
+          <DataDate generatedAt={generatedAt} isStale={isStale} />
+        </div>
         {suspectCount > 0 && (
           <Button
             appearance="outline"
@@ -168,28 +228,35 @@ function Recommendations({
           </Button>
         )}
       </div>
-      {recommendations.length === 0 ? (
+      {all.length === 0 ? (
+        <NoRecommendation view={view} profile={profile} />
+      ) : recommendations.length === 0 ? (
         <EmptyState
           title="Only Suspect repositories in this window"
           description="Their activity is unusual compared to their stars, so they are hidden. Show them, or try another window."
         />
       ) : (
         <RepositoryList
-          key={`${view} ${window}`}
+          key={`${view} ${window} ${generatedAt.slice(0, 10)}`}
           label="Trending repositories, by descending Trend score"
           items={recommendations}
           getRepository={({ repository }) => repository}
         >
-          {({ repository, trend }, index) => (
-            <RepositoryCard
-              repository={repository}
-              recommendation={{ rank: index + 1, trend, windowLabel: WINDOW_LABELS[window] }}
-            >
-              <SaveButton repository={repository} actions={actions} isSaved={savedIds.has(repository.id)} />
-              <RemovalButton iconLeft="eye-off" label="Dismiss" repository={repository} onRemove={actions.dismiss} />
-              <ReadmeButton repository={repository} actions={actions} />
-            </RepositoryCard>
-          )}
+          {({ repository, trend }, index) => {
+            const current = currentById?.get(repository.id);
+            // Saved or dismissed from a past day, a repository keeps its latest known details.
+            const target = current ?? repository;
+            return (
+              <RepositoryCard
+                repository={repository}
+                recommendation={{ rank: index + 1, trend, windowLabel: WINDOW_LABELS[window] }}
+              >
+                <SaveButton repository={target} actions={actions} isSaved={savedIds.has(repository.id)} />
+                <RemovalButton iconLeft="eye-off" label="Dismiss" repository={target} onRemove={actions.dismiss} />
+                {current && <ReadmeButton repository={current} actions={actions} />}
+              </RepositoryCard>
+            );
+          }}
         </RepositoryList>
       )}
     </>
@@ -205,13 +272,12 @@ function NoRecommendation({ view, profile }: { view: View; profile: UserState['p
       />
     );
   }
-  const { languages, topics } = profile.tastes;
-  return languages.length + topics.length === 0 ? (
+  return !hasTastes(profile) ? (
     <EmptyState
       title="Tell Trends what you like"
       description="Pick languages and topics to get the trending repositories that match your tastes."
       action={
-        <Button as="a" href={routeHref('setup')}>
+        <Button as="a" href={routeHref('settings')}>
           Choose my tastes
         </Button>
       }

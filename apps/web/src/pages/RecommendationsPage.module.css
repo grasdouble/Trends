@@ -1,28 +1,42 @@
-.title {
-  margin-bottom: var(--lufa-semantic-ui-spacing-compact);
-}
-
 .toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--lufa-semantic-ui-spacing-compact);
-  justify-items: start;
-  margin-bottom: var(--lufa-semantic-ui-spacing-default);
-}
-
-.row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--lufa-semantic-ui-spacing-compact);
   align-items: center;
+  margin-bottom: var(--lufa-semantic-ui-spacing-compact);
 }
 
-.count {
+/* Wraps as a whole: the day and Refresh stay on one line. */
+.data {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  max-width: 28rem;
+}
+
+.wide {
+  flex-basis: 100%;
+}
+
+.pastDay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--lufa-semantic-ui-spacing-tight);
+  font-weight: 600;
+}
+
+.summary {
+  display: flex;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  align-items: center;
   margin-bottom: var(--lufa-semantic-ui-spacing-compact);
 }
 
 /* Tall enough for a finger. */
 .smallButton {
+  flex: none;
   min-height: 2.5rem;
 }
 

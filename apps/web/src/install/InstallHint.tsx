@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Alert, Button } from '@grasdouble/lufa_design-system';
 
+import { routeHref } from '../routing.ts';
 import { dismissInstallHint, isInstallHintDismissed } from '../storage/storage.ts';
 import styles from './InstallHint.module.css';
 
@@ -20,44 +21,29 @@ function isIos(): boolean {
   );
 }
 
-/** Shown before setup, because an installed app can start with an empty storage. */
+/** Kept to a few lines: it sits above the trending repositories. */
 export function InstallHint() {
   const [isVisible, setIsVisible] = useState(() => !isInstalled() && !isInstallHintDismissed());
   if (!isVisible) return null;
 
   return (
     <Alert role="note" aria-label="Install Trends" className={styles.hint}>
-      <strong>Want Trends on your Home Screen? Add it before you set it up.</strong>
-      {isIos() ? (
-        <>
-          <ol className={styles.steps}>
-            <li>In Safari, tap the Share button.</li>
-            <li>Choose “Add to Home Screen”, then “Add”.</li>
-            <li>Open Trends from the Home Screen and set it up there.</li>
-          </ol>
-          <span>
-            The installed app has its own storage, separate from this Safari tab: what you choose here does not follow,
-            unless you export it from the settings and import it in the app.
-          </span>
-        </>
-      ) : (
-        <span>
-          Use “Install” or “Add to Home Screen” in the menu of your browser. Depending on the browser, the installed app
-          has its own storage, separate from this tab (always on iPhone and iPad): set Trends up in the app, or export
-          your data from the settings here and import it there.
-        </span>
-      )}
+      <span className={styles.text}>
+        {isIos()
+          ? 'To install: Share, then “Add to Home Screen”. The app has its own storage: '
+          : 'Install Trends from your browser menu. The app may have its own storage: '}
+        export in <a href={routeHref('settings')}>Settings</a>, then import there.
+      </span>
       <Button
-        appearance="outline"
-        variant="info"
-        size="sm"
+        appearance="ghost"
+        variant="neutral"
+        iconLeft="x"
+        aria-label="Dismiss the install hint"
         onClick={() => {
           dismissInstallHint();
           setIsVisible(false);
         }}
-      >
-        Got it
-      </Button>
+      />
     </Alert>
   );
 }

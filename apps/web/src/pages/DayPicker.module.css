@@ -1,0 +1,37 @@
+.picker {
+  display: flex;
+  flex: 1;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  min-width: 0;
+}
+
+/* Tall enough for a finger. */
+.picker > button {
+  flex: none;
+  min-height: 2.5rem;
+}
+
+.picker > button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* iOS zooms in on fields whose text is smaller than 16px. */
+.select {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding-inline: var(--lufa-semantic-ui-spacing-compact);
+  border: 1px solid var(--lufa-semantic-ui-border-default);
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  background: var(--lufa-semantic-ui-background-surface-default);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+
+.select:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: var(--lufa-component-shared-focus-outline-offset);
+}

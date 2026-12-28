@@ -6,3 +6,8 @@ export function warn(message: string): void {
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** Surfaced as an annotation too: expected, but worth knowing. */
+export function notice(message: string): void {
+  console.info(process.env.GITHUB_ACTIONS ? `::notice::${message}` : message);
+}

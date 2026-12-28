@@ -1,10 +1,18 @@
 .hint {
-  display: grid;
+  display: flex;
+  align-items: center;
   gap: var(--lufa-semantic-ui-spacing-compact);
-  justify-items: start;
+  margin-bottom: var(--lufa-semantic-ui-spacing-compact);
+  padding-block: var(--lufa-semantic-ui-spacing-tight);
+  padding-right: var(--lufa-semantic-ui-spacing-tight);
+  font-size: var(--lufa-semantic-typography-body-small);
 }
 
-.steps {
-  margin: 0;
-  padding-left: 1.5em;
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.text a {
+  color: inherit;
 }

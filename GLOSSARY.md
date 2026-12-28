@@ -25,7 +25,7 @@ The measure of how fast a **Repository**'s stars rise relative to its size over 
 _Avoid_: Rank, rating, velocity
 
 **Profile**:
-The tastes (languages and topics) and exclusions a **User** declares during setup and can change later. Tastes select what **For you** shows; exclusions remove repositories from every view. Neither changes the ranking.
+The tastes (languages and topics) and exclusions a **User** can declare, and change at any time. It is optional. Tastes select what **For you** shows; exclusions remove repositories from every view. Neither changes the ranking.
 _Avoid_: Preferences, account
 
 **Suspect**:
@@ -35,6 +35,10 @@ _Avoid_: Fake, bought, fraudulent, spam
 **Caution**:
 The level of a **Repository** with weaker signs of unusual activity compared to its stars than a **Suspect** one. It stays visible, with a warning.
 _Avoid_: Suspicious, risky, unsafe
+
+**Daily ranking**:
+The **Trending** repositories of one past day, ranked by the **Trend score** they had that day. The **User**'s current **Profile** and **Dismissed** repositories apply to it, and so do the latest known **Suspect** and **Caution** levels.
+_Avoid_: Archive, history, snapshot
 
 **Recommendation**:
 A **Trending** **Repository** presented to a **User**, ranked by **Trend score**. A repository that is not trending is never a recommendation.

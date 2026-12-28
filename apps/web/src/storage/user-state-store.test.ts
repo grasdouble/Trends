@@ -61,14 +61,13 @@ const savedIds = (store: ReturnType<typeof createUserStateStore>) =>
   store.getSnapshot().userState.saved.map(({ id }) => id);
 
 describe('user state store', () => {
-  it('is new until something is stored, then survives a reload', () => {
+  it('starts empty, then survives a reload', () => {
     const { store, open } = setUp();
-    expect(store.getSnapshot()).toEqual({ userState: createUserState(), isNew: true, problem: null });
+    expect(store.getSnapshot()).toEqual({ userState: createUserState(), problem: null });
 
     store.update(save(1));
 
     expect(savedIds(open())).toEqual([1]);
-    expect(open().getSnapshot().isNew).toBe(false);
   });
 
   it('merges the changes of several tabs', () => {
@@ -85,7 +84,7 @@ describe('user state store', () => {
 
   it.each(['{"version":1,', '{"version":99}', ''])('never overwrites unreadable data by itself: %j', (raw) => {
     const { store, storage, open } = setUp(raw);
-    expect(store.getSnapshot()).toMatchObject({ isNew: false, problem: { kind: 'unreadable', raw } });
+    expect(store.getSnapshot()).toMatchObject({ problem: { kind: 'unreadable', raw } });
 
     store.update(save(1));
     expect(savedIds(store)).toEqual([1]);
@@ -118,12 +117,12 @@ describe('user state store', () => {
     const store = createUserStateStore(() => {
       throw new DOMException('blocked', 'SecurityError');
     }, KEY);
-    expect(store.getSnapshot()).toMatchObject({ isNew: true, problem: null });
+    expect(store.getSnapshot()).toMatchObject({ problem: null });
 
     store.update(save(1));
 
     expect(savedIds(store)).toEqual([1]);
-    expect(store.getSnapshot()).toMatchObject({ isNew: false, problem: { kind: 'not-saved' } });
+    expect(store.getSnapshot()).toMatchObject({ problem: { kind: 'not-saved' } });
   });
 
   it('restores an exported state in another browser, replacing what was there', () => {

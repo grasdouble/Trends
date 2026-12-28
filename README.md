@@ -26,6 +26,10 @@ Two views show the same ranking, always by descending trend score:
 - **All**: every trending repository, minus your excluded languages and topics and the repositories you dismissed.
 - **For you**: the part of All that matches at least one of your preferred languages or topics.
 
+Trends opens on All. Once you pick languages or topics in the settings, it opens on For you.
+
+You can also go back to the ranking of any day collected in the last 90 days. Your current tastes, exclusions and dismissed repositories apply to it, and so does the latest known level of [unusual activity](#unusual-activity-compared-to-stars) of each repository.
+
 > [!NOTE]
 > GitHub has no list of every rising repository. Each day the collector measures up to 900 candidates found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs, so some risers can be missed.
 
@@ -67,7 +71,13 @@ pnpm install
 pnpm --filter @grasdouble/trends_web dev
 ```
 
-The app reads `apps/web/public/data/trends.json`, which is not committed. Generate a small one with the [GitHub CLI](https://cli.github.com) and the collector:
+The app reads `apps/web/public/data/trends.json`, which is not committed. Get the collected data from the `data` branch of `origin`, past days included:
+
+```sh
+node apps/collector/src/publish.ts --out apps/web/public/data
+```
+
+Past days are optional: without `apps/web/public/data/days`, the app only shows the latest data. To collect a small set of data yourself instead, use the [GitHub CLI](https://cli.github.com) and the collector:
 
 ```sh
 GITHUB_TOKEN=$(gh auth token) node apps/collector/src/main.ts --out apps/web/public/data --limit 50
@@ -85,13 +95,13 @@ Without `--limit`, a run measures up to 900 repositories and uses about as many 
 
 ## Architecture
 
-| Path                               | Role                                                                  |
-| ---------------------------------- | --------------------------------------------------------------------- |
-| [`packages/core`](packages/core)   | Data contract, scoring, ranking and filtering. No network, no DOM     |
-| [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json` and `pool.json` |
-| [`apps/web`](apps/web)             | React app, reads `trends.json`                                        |
+| Path                               | Role                                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| [`packages/core`](packages/core)   | Data contract, scoring, ranking and filtering. No network, no DOM                                                       |
+| [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json` and `pool.json`. Also publishes the `data` branch for the web app |
+| [`apps/web`](apps/web)             | React app, reads `trends.json`                                                                                          |
 
-The [Collect](.github/workflows/collect.yml) workflow runs every day. It stores its results on the `data` branch, then deploys the site. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
+The [Collect](.github/workflows/collect.yml) workflow runs every day. It stores its results on the `data` branch, then deploys the site. Each deployment derives the daily rankings of the last 90 days from the history of that branch: one file per UTC day, from the last run of that day. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
 
 To stop reading the GitHub trending page, set `useTrendingPage` to `false` in [`settings.ts`](apps/collector/src/settings.ts).
 

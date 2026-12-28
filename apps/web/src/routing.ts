@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
-const ROUTES = ['for-you', 'all', 'saved', 'dismissed', 'settings', 'setup'] as const;
+/** `home` shows For you or All, depending on the tastes of the user. */
+const ROUTES = ['home', 'for-you', 'all', 'saved', 'dismissed', 'settings'] as const;
 
 export type Route = (typeof ROUTES)[number];
 
 export function routeHref(route: Route): string {
-  return route === 'for-you' ? '#/' : `#/${route}`;
+  return route === 'home' ? '#/' : `#/${route}`;
 }
 
 export function navigate(route: Route) {
@@ -18,7 +19,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 function getRoute(): Route {
-  return ROUTES.find((route) => routeHref(route) === window.location.hash) ?? 'for-you';
+  return ROUTES.find((route) => routeHref(route) === window.location.hash) ?? 'home';
 }
 
 /** Hash routing: GitHub Pages only serves the root document. */

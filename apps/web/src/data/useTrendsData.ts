@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { TrendsData } from '@grasdouble/trends_core';
 
+import { fetchDays, fetchLatest } from './fetch-data.ts';
+
 const STALE_AFTER_MS = 48 * 3_600_000;
 /** An installed app stays open for days: coming back to it reloads the data. */
 const RELOAD_AFTER_MS = 30 * 60_000;
@@ -18,17 +20,6 @@ export type TrendsDataState =
 /** `unchanged`: what is on screen is already the latest data. */
 export type RefreshOutcome = 'updated' | 'unchanged' | 'failed';
 
-async function loadTrendsData(signal?: AbortSignal): Promise<TrendsDataState> {
-  try {
-    const response = await fetch(`${import.meta.env.BASE_URL}data/trends.json`, { cache: 'no-cache', signal });
-    if (response.status === 404) return { status: 'missing' };
-    if (!response.ok) return { status: 'error' };
-    return toReady((await response.json()) as TrendsData);
-  } catch {
-    return { status: 'error' };
-  }
-}
-
 function toReady(data: TrendsData): TrendsDataState {
   return { status: 'ready', data, isStale: Date.now() - Date.parse(data.generatedAt) > STALE_AFTER_MS };
 }
@@ -38,27 +29,34 @@ const isNewer = (data: TrendsData, current: TrendsData) =>
 
 export type UseTrendsDataResult = {
   trends: TrendsDataState;
+  /** Days whose ranking is published, most recent first; empty without history. */
+  days: readonly string[];
   /** Starts over, for when there is nothing on screen. */
   reload: () => void;
-  /** Looks for newer data and leaves what is on screen until there is some. */
+  /** Looks for newer data and days, and leaves what is on screen until there is some. */
   refresh: () => Promise<RefreshOutcome>;
   isRefreshing: boolean;
 };
 
 export function useTrendsData(): UseTrendsDataResult {
   const [trends, setTrends] = useState<TrendsDataState>({ status: 'loading' });
+  const [days, setDays] = useState<readonly string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const loadedAt = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     loadedAt.current = Date.now();
-    const next = await loadTrendsData(signal);
+    // On its own: the history may neither delay nor break the latest data.
+    const daysLoaded = fetchDays(signal).then((loaded) => loaded && setDays(loaded));
+    const fetched = await fetchLatest(signal);
+    const next = fetched.status === 'ready' ? toReady(fetched.data) : fetched;
     // Neither a failure nor an outdated cache may take away what is on screen.
     setTrends((current) =>
       current.status === 'ready' && (next.status !== 'ready' || !isNewer(next.data, current.data))
         ? toReady(current.data)
         : next
     );
+    await daysLoaded;
     return next;
   }, []);
 
@@ -84,5 +82,5 @@ export function useTrendsData(): UseTrendsDataResult {
     return trends.status === 'ready' && !isNewer(next.data, trends.data) ? 'unchanged' : 'updated';
   };
 
-  return { trends, reload, refresh, isRefreshing };
+  return { trends, days, reload, refresh, isRefreshing };
 }

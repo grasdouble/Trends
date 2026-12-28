@@ -31,7 +31,13 @@ export type TrendingRepository = Repository & { trends: Trends };
 
 /** JSON document published by the collector and read by the web app. */
 export type TrendsData = {
-  /** ISO 8601 UTC date-time. */
+  /** ISO 8601 UTC date-time. Its date is the day of the ranking. */
   generatedAt: string;
   repositories: TrendingRepository[];
+};
+
+/** JSON document listing the days whose ranking is published. */
+export type DayIndex = {
+  /** UTC days as `YYYY-MM-DD`, most recent first. A day without data is absent. */
+  days: string[];
 };

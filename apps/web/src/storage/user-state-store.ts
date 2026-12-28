@@ -11,8 +11,6 @@ export type UserStateProblem =
 
 export type UserStateSnapshot = {
   userState: UserState;
-  /** True until something has been stored: the user has not been through setup. */
-  isNew: boolean;
   problem: UserStateProblem | null;
 };
 
@@ -73,15 +71,15 @@ export function createUserStateStore(getStorage: () => Storage, key: string): Us
     const userState = pending.reduce((state, change) => change(state), base);
 
     if (stored.kind === 'unreadable' && !overwriteUnreadable) {
-      return { userState, isNew: false, problem: { kind: 'unreadable', reason: stored.reason, raw: stored.raw } };
+      return { userState, problem: { kind: 'unreadable', reason: stored.reason, raw: stored.raw } };
     }
     const hasChanges = pending.length > 0 || stored.kind === 'unreadable';
-    if (!hasChanges) return { userState, isNew: stored.kind !== 'state', problem: null };
+    if (!hasChanges) return { userState, problem: null };
     if (stored.kind === 'unavailable' || !write(userState)) {
-      return { userState, isNew: false, problem: { kind: 'not-saved' } };
+      return { userState, problem: { kind: 'not-saved' } };
     }
     pending = [];
-    return { userState, isNew: false, problem: null };
+    return { userState, problem: null };
   }
 
   function refresh(overwriteUnreadable = false) {

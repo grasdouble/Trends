@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Flag, TrendingRepository } from '@grasdouble/trends_core';
+import type { Flag, RepositoryCriteria, TrendingRepository } from '@grasdouble/trends_core';
 import { createUserState, dismissRepository, saveRepository } from '@grasdouble/trends_core';
 
 import { App } from './App.tsx';
@@ -29,6 +29,8 @@ let published: TrendingRepository[];
 /** Holds back the response of `trends.json`. */
 let dataGate: Promise<void>;
 let generatedAt: string;
+/** Responses of the files under `data/days/`; the others do not exist. */
+let history: Record<string, () => Response>;
 let requests: string[];
 let unmount: () => void;
 
@@ -46,12 +48,16 @@ beforeEach(() => {
   dataGate = Promise.resolve();
   generatedAt = '2026-12-27T03:00:00.000Z';
   requests = [];
+  history = {};
   vi.stubGlobal('fetch', async (url: string) => {
     requests.push(url);
+    const dayFile = url.split('data/days/')[1];
+    if (dayFile) return history[dayFile]?.() ?? new Response('', { status: 404 });
     if (!url.endsWith('data/trends.json')) return new Response(README_HTML);
     await dataGate;
     return Response.json({ generatedAt, repositories: published });
   });
+  localStorage.clear();
   userStateStore.replace(createUserState());
 });
 
@@ -92,6 +98,58 @@ async function click(name: string) {
   if (!button) throw new Error(`No button "${name}"`);
   await settle(() => button.click());
 }
+
+describe('default view', () => {
+  const selectedTab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+  const setTastes = (tastes: RepositoryCriteria) =>
+    act(() => userStateStore.update((state) => ({ ...state, profile: { ...state.profile, tastes } })));
+
+  beforeEach(() => {
+    published = [{ ...repository(1, 'rust'), language: 'Rust', topics: ['cli'] }, repository(2, 'other')];
+  });
+
+  it.each([
+    ['language', { languages: ['Rust'], topics: [] }],
+    ['topic', { languages: [], topics: ['cli'] }],
+  ])('is For you with a preferred %s, and All without tastes', async (_, tastes) => {
+    setTastes(tastes);
+    await open('#/');
+    expect(selectedTab()).toBe('For you');
+    expect(names()).toEqual(['owner/rust']);
+
+    setTastes({ languages: [], topics: [] });
+    expect(selectedTab()).toBe('All');
+    expect(names()).toEqual(['owner/rust', 'owner/other']);
+  });
+
+  it('gives way to an explicit All', async () => {
+    setTastes({ languages: ['Rust'], topics: [] });
+    await open('#/all');
+    expect(selectedTab()).toBe('All');
+  });
+
+  it('gives way to an explicit For you, which offers to pick tastes', async () => {
+    await open('#/for-you');
+    expect(selectedTab()).toBe('For you');
+    expect(names()).toEqual([]);
+    const link = [...document.querySelectorAll('a')].find(({ textContent }) => textContent === 'Choose my tastes');
+    expect(link?.getAttribute('href')).toBe('#/settings');
+  });
+});
+
+it('keeps the install hint dismissed at the next launch', async () => {
+  const hint = () => document.querySelector('[aria-label="Install Trends"]');
+  published = [repository(1, 'plain')];
+  await open('#/');
+  expect(hint()?.textContent).toContain('its own storage');
+  await click('Dismiss the install hint');
+  expect(hint()).toBeNull();
+
+  unmount();
+  await open('#/');
+  expect(names()).toEqual(['owner/plain']);
+  expect(hint()).toBeNull();
+});
 
 it('hides Suspect repositories until asked, and explains both levels', async () => {
   published = [repository(1, 'suspect', SUSPECT), repository(2, 'caution', CAUTION), repository(3, 'plain')];
@@ -310,5 +368,143 @@ describe.each([
     expect(card()).not.toContain('Total stars');
     expect(card()).not.toContain('123');
     expect(card()).toContain(NOTE);
+  });
+});
+
+describe('past days', () => {
+  const PAST = '2026-12-25';
+  const OLDEST = '2026-12-22';
+  const select = () => document.querySelector<HTMLSelectElement>('select[aria-label="Day"]');
+  const dayRequests = () => requests.flatMap((url) => url.split('data/days/')[1] ?? []);
+  const publishDays = (...days: string[]) => (history['index.json'] = () => Response.json({ days }));
+  const publishDay = (day: string, ...repositories: TrendingRepository[]) =>
+    (history[`${day}.json`] = () => Response.json({ generatedAt: `${day}T09:00:00.000Z`, repositories }));
+  const pick = (day: string) =>
+    settle(() => {
+      select()!.value = day;
+      select()!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+  beforeEach(() => {
+    published = [repository(1, 'latest'), repository(2, 'both')];
+    publishDays('2026-12-27', PAST, OLDEST);
+    publishDay(PAST, repository(2, 'both'), repository(3, 'past'), repository(4, 'suspect', SUSPECT));
+    publishDay(OLDEST, repository(5, 'oldest'));
+  });
+
+  it('shows a day once picked, and only then downloads it', async () => {
+    await open('#/all');
+    expect([...select()!.options].map(({ value }) => value)).toEqual(['', PAST, OLDEST]);
+    expect(names()).toEqual(['owner/latest', 'owner/both']);
+    expect(dayRequests()).toEqual(['index.json']);
+
+    await pick(PAST);
+    expect(names()).toEqual(['owner/both', 'owner/past']);
+    expect(document.body.textContent).toContain('Past day: Dec 25, 2026');
+    expect(document.body.textContent).toContain('2 repositories, 1 Suspect hidden');
+    expect(dayRequests()).toEqual(['index.json', `${PAST}.json`]);
+
+    await click('Back to latest');
+    expect(names()).toEqual(['owner/latest', 'owner/both']);
+    expect(document.body.textContent).not.toContain('Past day');
+  });
+
+  it('steps from one available day to the next, and stops at both ends', async () => {
+    await open('#/all');
+    await click('Next day');
+    expect(select()?.value).toBe('');
+    await click('Previous day');
+    expect(select()?.value).toBe(PAST);
+    await click('Previous day');
+    await click('Previous day');
+    expect(names()).toEqual(['owner/oldest']);
+    await click('Next day');
+    await click('Next day');
+    expect(names()).toEqual(['owner/latest', 'owner/both']);
+  });
+
+  it('applies the current tastes, exclusions and dismissed repositories', async () => {
+    publishDay(
+      PAST,
+      { ...repository(2, 'rust'), language: 'Rust' },
+      { ...repository(3, 'excluded'), language: 'Rust', topics: ['crypto'] },
+      { ...repository(4, 'dismissed'), language: 'Rust' },
+      repository(5, 'other')
+    );
+    userStateStore.update((state) => ({
+      ...dismissRepository(state, repository(4, 'dismissed')),
+      profile: {
+        ...state.profile,
+        tastes: { languages: ['Rust'], topics: [] },
+        exclusions: { languages: [], topics: ['crypto'] },
+      },
+    }));
+    await open('#/');
+    await pick(PAST);
+    expect(names()).toEqual(['owner/rust']);
+  });
+
+  it('offers the README only for repositories of the latest data, and saves and dismisses the others', async () => {
+    await open('#/all');
+    await pick(PAST);
+    const readmeButtons = [...document.querySelectorAll('button[aria-label^="README of"]')];
+    expect(readmeButtons.map((button) => button.getAttribute('aria-label'))).toEqual(['README of owner/both']);
+
+    await click('Save owner/past');
+    await click('Dismiss owner/both');
+    const { saved, dismissed } = userStateStore.getSnapshot().userState;
+    expect(saved.map(({ id }) => id)).toEqual([3]);
+    expect(dismissed.map(({ id }) => id)).toEqual([2]);
+    expect(names()).toEqual(['owner/past']);
+  });
+
+  it.each([
+    ['missing', () => new Response('', { status: 404 }), 'This day is not available'],
+    ['failing', () => new Response('', { status: 503 }), 'This day could not be loaded'],
+  ])('explains a %s day, which can be retried or left', async (_, respond, message) => {
+    history[`${PAST}.json`] = respond;
+    await open('#/all');
+    await pick(PAST);
+    expect(document.body.textContent).toContain(message);
+    expect(names()).toEqual([]);
+
+    publishDay(PAST, repository(3, 'past'));
+    await click('Try again');
+    expect(names()).toEqual(['owner/past']);
+    await click('Back to latest');
+    expect(names()).toEqual(['owner/latest', 'owner/both']);
+  });
+
+  it('ignores a day that arrives after another one was picked', async () => {
+    let release!: (response: Response) => void;
+    const answer = fetch;
+    vi.stubGlobal('fetch', (url: string) =>
+      url.endsWith(`${PAST}.json`) ? new Promise((resolve) => (release = resolve)) : answer(url)
+    );
+    await open('#/all');
+    await pick(PAST);
+    await pick(OLDEST);
+    await settle(() => release(Response.json({ generatedAt, repositories: [repository(3, 'past')] })));
+    expect(names()).toEqual(['owner/oldest']);
+  });
+
+  it('updates the list of days on refresh, and keeps it when that fails', async () => {
+    await open('#/all');
+    generatedAt = '2026-12-28T03:00:00.000Z';
+    publishDays('2026-12-28', '2026-12-27', PAST);
+    await click('Refresh');
+    const values = () => [...select()!.options].map(({ value }) => value);
+    expect(values()).toEqual(['', '2026-12-27', PAST]);
+
+    delete history['index.json'];
+    await click('Refresh');
+    expect(values()).toEqual(['', '2026-12-27', PAST]);
+  });
+
+  it('has no day to choose without history', async () => {
+    history = {};
+    await open('#/all');
+    expect(select()).toBeNull();
+    expect(names()).toEqual(['owner/latest', 'owner/both']);
   });
 });
