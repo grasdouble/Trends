@@ -5,6 +5,7 @@ import { Badge, Card, Cluster, Icon, Link, Text } from '@grasdouble/lufa_design-
 
 import { formatCompact, formatInteger, formatScore } from '../format.ts';
 import { FlagDisclosure } from './FlagReasons.tsx';
+import { OwnerAvatar } from './OwnerAvatar.tsx';
 import styles from './RepositoryCard.module.css';
 
 const MAX_VISIBLE_TOPICS = 6;
@@ -35,6 +36,7 @@ export function RepositoryCard({
     <Card as="article" padding="sm" className={styles.card}>
       <Text as="h2" variant="h6" weight="semibold" className={styles.title}>
         {recommendation && <span className={styles.rank}>{recommendation.rank}</span>}
+        <OwnerAvatar fullName={fullName} />
         <Link href={url} target="_blank" className={styles.link}>
           {fullName} <Icon name="external-link" size="xs" title="(opens GitHub)" className={styles.linkIcon} />
         </Link>

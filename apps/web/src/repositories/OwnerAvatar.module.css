@@ -1,0 +1,19 @@
+.avatar,
+.placeholder {
+  flex: none;
+  align-self: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.avatar {
+  object-fit: cover;
+  background: color-mix(in srgb, var(--lufa-semantic-ui-text-secondary) 15%, transparent);
+}
+
+.placeholder {
+  display: block;
+  background: color-mix(in srgb, var(--lufa-semantic-ui-text-secondary) 25%, transparent);
+}
