@@ -21,6 +21,29 @@ const DAY_SECONDS = 86_400;
 const DAY_CLOSED_AFTER_SECONDS = 9 * 3_600;
 const MIN_SCORED_STARS = 100;
 
+/** Unix seconds of the first day not closed yet. */
+function completeDaysEnd(now: Date): number {
+  return Math.floor((now.getTime() / 1000 - DAY_CLOSED_AFTER_SECONDS) / DAY_SECONDS) * DAY_SECONDS;
+}
+
+/** The last day that counts at this time, as `YYYY-MM-DD`. */
+export function lastCompleteDay(now: Date): string {
+  return new Date((completeDaysEnd(now) - DAY_SECONDS) * 1000).toISOString().slice(0, 10);
+}
+
+/** New stars of each complete day of the longest window, oldest first. */
+export function listDailyStars(history: readonly StarWeek[], now: Date): number[] {
+  const dailyStars = Array.from({ length: WINDOW_DAYS['30d'] }, () => 0);
+  const start = completeDaysEnd(now) - dailyStars.length * DAY_SECONDS;
+  for (const { week, days } of history) {
+    for (const [index, stars] of days.entries()) {
+      const position = (week - start) / DAY_SECONDS + index;
+      if (position >= 0 && position < dailyStars.length) dailyStars[position] = stars;
+    }
+  }
+  return dailyStars;
+}
+
 /** Measures a window without applying its gain floor. `now` only serves to leave out the days not closed yet. */
 export function measureTrend(
   currentStars: number,
@@ -28,7 +51,7 @@ export function measureTrend(
   window: TrendWindow,
   now: Date
 ): TrendMeasure {
-  const windowEnd = Math.floor((now.getTime() / 1000 - DAY_CLOSED_AFTER_SECONDS) / DAY_SECONDS) * DAY_SECONDS;
+  const windowEnd = completeDaysEnd(now);
   const windowStart = windowEnd - WINDOW_DAYS[window] * DAY_SECONDS;
 
   let gain = 0;

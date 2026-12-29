@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GitHubClient } from './github-client.ts';
 import { fetchMetadata } from './metadata.ts';
@@ -17,6 +17,9 @@ const node = (id: string) => ({
   primaryLanguage: { name: 'Rust' },
   repositoryTopics: { nodes: [{ topic: { name: 'cli' } }] },
   createdAt: '2026-01-01T00:00:00Z',
+  pushedAt: '2026-12-27T22:00:00Z',
+  licenseInfo: { spdxId: 'MIT' },
+  homepageUrl: 'https://example.com',
   forkCount: 100,
   hasIssuesEnabled: true,
   issues: { totalCount: 50 },
@@ -69,4 +72,46 @@ it('gives up on a repository that exceeds the limits on its own, without making 
   expect(batches).toEqual([['1', '2'], ['1'], ['2']]);
   expect(repositories.size + ineligible.size).toBe(0);
   expect(warnings).toHaveBeenCalledTimes(2);
+});
+
+describe('details', () => {
+  const read = async (overrides: object, errors: object[] = []) => {
+    const github = new GitHubClient({
+      token: 'token',
+      fetch: () => Promise.resolve(Response.json({ data: { nodes: [{ ...node('1'), ...overrides }] }, errors })),
+    });
+    const { repositories } = await fetchMetadata(github, entries.slice(0, 1));
+    return repositories.get(1);
+  };
+
+  it('are days, a license and a website', async () => {
+    expect(await read({})).toMatchObject({
+      createdOn: '2026-01-01',
+      pushedOn: '2026-12-27',
+      license: 'MIT',
+      website: 'https://example.com',
+    });
+  });
+
+  it.each([
+    ['none', null, null],
+    ['one GitHub does not recognize', { spdxId: 'NOASSERTION' }, 'Other'],
+    ['one without identifier', { spdxId: null }, 'Other'],
+  ])('tell apart licenses: %s', async (_, licenseInfo, expected) => {
+    expect(await read({ licenseInfo })).toHaveProperty('license', expected);
+  });
+
+  it('do not claim that there is no license when it could not be read', async () => {
+    const error = { type: 'SERVICE_UNAVAILABLE', message: 'Timeout', path: ['nodes', 0, 'licenseInfo'] };
+    expect(await read({ licenseInfo: null }, [error])).not.toHaveProperty('license');
+  });
+
+  it('leave out the push of an empty repository and what is not a web address', async () => {
+    for (const homepageUrl of [null, '', 'example.com', 'javascript:alert(1)']) {
+      const repository = await read({ homepageUrl, pushedAt: null });
+      expect(repository).toBeDefined();
+      expect(repository).not.toHaveProperty('website');
+      expect(repository).not.toHaveProperty('pushedOn');
+    }
+  });
 });

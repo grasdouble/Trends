@@ -47,6 +47,9 @@ function fakeGitHub(repositories: Record<number, FakeRepository>) {
           primaryLanguage: null,
           repositoryTopics: { nodes: [] },
           createdAt: '2026-12-20T00:00:00Z',
+          pushedAt: '2026-12-27T22:00:00Z',
+          licenseInfo: { spdxId: 'MIT' },
+          homepageUrl: null,
           forkCount: repository.inactive ? 0 : 1_000,
           hasIssuesEnabled: repository.inactive?.hasIssuesEnabled ?? true,
           issues: { totalCount: repository.inactive ? 0 : 50 },
@@ -114,6 +117,19 @@ describe('collect', () => {
     expect(trends.repositories).toHaveLength(30);
     expect(pool).toHaveLength(40);
     expect(historyRequests.length).toBeLessThan(40);
+  });
+
+  it('publishes the daily stars and the details, without any request of their own', async () => {
+    const { github, historyRequests } = fakeGitHub({ 1: {} });
+    const { trends } = await run(github);
+    expect(historyRequests).toEqual([1]);
+    expect(trends.repositories[0]).toMatchObject({
+      // At 03:00 UTC, the 27th is still open: the 26th is the last day.
+      dailyStars: [...Array<number>(23).fill(0), ...lastWeek.days],
+      createdOn: '2026-12-20',
+      pushedOn: '2026-12-27',
+      license: 'MIT',
+    });
   });
 
   it('publishes flags computed from the metadata', async () => {

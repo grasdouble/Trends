@@ -87,9 +87,12 @@ const traverse = (move: () => void) =>
 const back = () => traverse(() => history.back());
 const forward = () => traverse(() => history.forward());
 
-/** Rank and name of each card. */
+/** Rank and name of each card, without the rank change. */
 const cards = () =>
-  [...document.querySelectorAll('article h2')].map((title) => title.textContent.split(' (')[0]?.trim());
+  [...document.querySelectorAll('article h2')].map((title) => {
+    const rank = title.querySelector('span > span')?.textContent ?? '';
+    return rank + (title.querySelector('a')?.textContent.split(' (')[0]?.trim() ?? '');
+  });
 const button = (name: string) =>
   [...document.querySelectorAll('button')].find(
     (element) => (element.getAttribute('aria-label') ?? element.textContent) === name
@@ -359,6 +362,67 @@ describe('share', () => {
     await open(`#/all?day=${PAST}`);
     expect(cards()).toEqual(['1owner/shady']);
     expect(button('Share owner/shady')).toBeUndefined();
+  });
+
+  describe('of the view', () => {
+    const address = (hash: string) => `${location.origin}${location.pathname}${hash}`;
+
+    it('shares the view and the window of a plain address', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      stubNavigator({ share, clipboard: { writeText } });
+      await open('#/all');
+      await click('Share view');
+      expect(share).toHaveBeenCalledWith({ title: 'Trending repositories', url: address('#/all?window=7d') });
+    });
+
+    it('shares the search just typed, before the address catches up', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      stubNavigator({ share, clipboard: { writeText } });
+      await open('#/all');
+      await click('Search');
+      await enter('dai');
+      await click('Share view');
+      expect(share).toHaveBeenCalledWith({
+        title: 'Trending repositories',
+        url: address('#/all?window=7d&search=dai'),
+      });
+    });
+
+    it('shares the past day and the filters on display', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      files[`days/${PAST}.json`] = () =>
+        Response.json({
+          generatedAt: `${PAST}T09:00:00.000Z`,
+          repositories: [repository(9, 'past', { language: 'Rust', topics: ['cli'] })],
+        });
+      stubNavigator({ share, clipboard: { writeText } });
+      await open(`#/all?day=${PAST}&language=Rust&topic=cli`);
+      await act(() => vi.waitFor(() => expect(cards()).toEqual(['1owner/past'])));
+      await click('Share view');
+      expect(share).toHaveBeenCalledWith({
+        title: 'Trending repositories',
+        url: address(`#/all?window=7d&day=${PAST}&language=Rust&topic=cli`),
+      });
+    });
+
+    it('copies the link when there is no sheet', async () => {
+      stubNavigator({ clipboard: { writeText } });
+      await open('#/all');
+      await click('Share view');
+      expect(writeText).toHaveBeenCalledWith(address('#/all?window=7d'));
+      expect(toast()).toBe('Link to this view copied');
+    });
+
+    it('says nothing when the user cancels', async () => {
+      stubNavigator({
+        share: () => Promise.reject(new DOMException('Cancelled', 'AbortError')),
+        clipboard: { writeText },
+      });
+      await open('#/all');
+      await click('Share view');
+      expect(writeText).not.toHaveBeenCalled();
+      expect(toast()).toBe('');
+    });
   });
 });
 

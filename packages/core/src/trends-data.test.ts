@@ -27,6 +27,12 @@ it('publishes only repositories trending in at least one window', () => {
   );
   expect(data).toEqual({
     generatedAt: '2026-12-27T12:00:00.000Z',
-    repositories: [{ ...repository(2), trends: { '24h': { gain: 25, score: 1.25 } } }],
+    repositories: [
+      {
+        ...repository(2),
+        trends: { '24h': { gain: 25, score: 1.25 } },
+        dailyStars: [...Array<number>(29).fill(0), 25],
+      },
+    ],
   });
 });

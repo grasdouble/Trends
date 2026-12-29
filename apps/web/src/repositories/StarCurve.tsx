@@ -1,0 +1,71 @@
+import type { TrendWindow } from '@grasdouble/trends_core';
+import { lastCompleteDay, WINDOW_DAYS } from '@grasdouble/trends_core';
+
+import { formatDay, formatInteger } from '../format.ts';
+import styles from './StarCurve.module.css';
+
+const DAY_MS = 86_400_000;
+/** In the units of the drawing, where a day is 1 wide. */
+const HEIGHT = 24;
+const GAP = 0.25;
+/** A day with a single star must differ from a day without any. */
+const MIN_BAR_HEIGHT = 1;
+/** Room for the line under the days, thicker under the highlighted ones: the color alone would not be enough. */
+const BASE_HEIGHT = 1.5;
+
+export type StarCurveProps = {
+  /** One count per day, oldest first, up to the last complete day before the collection. */
+  dailyStars: readonly number[];
+  /** ISO 8601 date-time. */
+  collectedAt: string;
+  /** Highlights its days. */
+  window?: TrendWindow;
+};
+
+/** New stars per day. To be replaced by https://github.com/grasdouble/Lufa-Design-System/issues/147 */
+export function StarCurve({ dailyStars, collectedAt, window }: StarCurveProps) {
+  const max = Math.max(...dailyStars);
+  const firstHighlighted = window ? dailyStars.length - WINDOW_DAYS[window] : dailyStars.length;
+  const bars = (from: number, to: number) => {
+    let path = '';
+    for (let day = Math.max(0, from); day < to; day++) {
+      const stars = dailyStars[day] ?? 0;
+      if (stars <= 0) continue;
+      const height = Math.max(MIN_BAR_HEIGHT, (stars / max) * HEIGHT);
+      path += `M${day} ${HEIGHT}h${1 - GAP}v-${height.toFixed(2)}h${GAP - 1}z`;
+    }
+    return path;
+  };
+
+  return (
+    <svg
+      role="img"
+      className={styles.curve}
+      viewBox={`0 0 ${dailyStars.length - GAP} ${HEIGHT + BASE_HEIGHT}`}
+      preserveAspectRatio="none"
+    >
+      <title>{describe(dailyStars, max, collectedAt)}</title>
+      <path className={styles.other} d={bars(0, firstHighlighted)} />
+      <rect className={styles.other} y={HEIGHT} width={dailyStars.length - GAP} height={BASE_HEIGHT / 3} />
+      <path className={styles.highlighted} d={bars(firstHighlighted, dailyStars.length)} />
+      {window && (
+        <rect
+          className={styles.highlighted}
+          x={Math.max(0, firstHighlighted)}
+          y={HEIGHT}
+          width={WINDOW_DAYS[window] - GAP}
+          height={BASE_HEIGHT}
+        />
+      )}
+    </svg>
+  );
+}
+
+function describe(dailyStars: readonly number[], max: number, collectedAt: string): string {
+  const lastDay = Date.parse(lastCompleteDay(new Date(collectedAt)));
+  const dayAt = (index: number) =>
+    formatDay(new Date(lastDay - (dailyStars.length - 1 - index) * DAY_MS).toISOString().slice(0, 10), 'short');
+  const total = dailyStars.reduce((sum, stars) => sum + stars, 0);
+  const range = `New stars per day from ${dayAt(0)} to ${dayAt(dailyStars.length - 1)}: ${formatInteger(total)} in total`;
+  return max > 0 ? `${range}, at most ${formatInteger(max)} on ${dayAt(dailyStars.indexOf(max))}` : range;
+}

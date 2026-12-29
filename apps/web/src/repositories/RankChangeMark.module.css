@@ -1,0 +1,20 @@
+.mark {
+  font-size: var(--lufa-semantic-typography-caption);
+  line-height: 1;
+}
+
+.up {
+  color: var(--lufa-semantic-ui-text-success);
+}
+
+.down {
+  color: var(--lufa-semantic-ui-text-error);
+}
+
+.same {
+  color: var(--lufa-semantic-ui-text-secondary);
+}
+
+.new {
+  color: var(--lufa-semantic-interactive-link-default);
+}

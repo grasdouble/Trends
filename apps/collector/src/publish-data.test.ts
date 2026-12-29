@@ -147,6 +147,25 @@ it('applies the most recently observed flag, or absence of flag, to older days',
   expect(await flagsOf('2026-12-28')).toEqual({ 1: 'suspect', 2: undefined });
 });
 
+it('keeps the daily stars and the details of every day, next to days collected without them', async () => {
+  const details = {
+    dailyStars: Array.from({ length: 30 }, (_, day) => day),
+    createdOn: '2026-01-01',
+    pushedOn: '2026-12-27',
+    license: null,
+    website: 'https://example.com',
+  };
+  await collect(
+    ['2026-12-26T09:00:00.000Z', repository(1)],
+    ['2026-12-27T09:00:00.000Z', { ...repository(1, SUSPECT), ...details }],
+    ['2026-12-28T09:00:00.000Z', { ...repository(1), ...details, license: 'MIT' }]
+  );
+  await publish();
+  expect((await read('days/2026-12-26.json')).repositories).toEqual([repository(1)]);
+  expect((await read('days/2026-12-27.json')).repositories).toEqual([{ ...repository(1), ...details }]);
+  expect((await read('trends.json')).repositories).toEqual([{ ...repository(1), ...details, license: 'MIT' }]);
+});
+
 it.each([
   ['truncated', '{"generatedAt":"2026-12-27T'],
   ['without repositories', '{"generatedAt":"2026-12-27T09:00:00.000Z"}'],

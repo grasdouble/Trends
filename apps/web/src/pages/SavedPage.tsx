@@ -13,10 +13,12 @@ export type SavedPageProps = {
   saved: readonly Repository[];
   /** Undefined until the data is loaded. */
   currentById: ReadonlyMap<number, TrendingRepository> | undefined;
+  /** Date-time of the current data. */
+  collectedAt: string | undefined;
   actions: RepositoryActions;
 };
 
-export function SavedPage({ saved, currentById, actions }: SavedPageProps) {
+export function SavedPage({ saved, currentById, collectedAt, actions }: SavedPageProps) {
   return (
     <>
       <PageHeader title="Saved" description="The repositories you keep, trending or not." />
@@ -29,7 +31,8 @@ export function SavedPage({ saved, currentById, actions }: SavedPageProps) {
             return (
               <RepositoryCard
                 repository={current ?? snapshot}
-                isSnapshot={!current}
+                collectedAt={current && collectedAt}
+                website={current?.website}
                 note={
                   current ? (
                     <div>

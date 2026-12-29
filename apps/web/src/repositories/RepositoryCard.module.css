@@ -29,7 +29,11 @@
 }
 
 .rank {
+  display: inline-flex;
   flex: none;
+  flex-direction: column;
+  /* Room for the rank change, which comes later. */
+  min-width: 1.75rem;
   color: var(--lufa-semantic-ui-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -69,10 +73,16 @@
   margin-top: auto;
 }
 
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact) var(--lufa-semantic-ui-spacing-snug);
+}
+
 .measures {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--lufa-semantic-ui-spacing-compact) var(--lufa-semantic-ui-spacing-comfortable);
+  gap: var(--lufa-semantic-ui-spacing-compact) var(--lufa-semantic-ui-spacing-snug);
   margin: 0;
 }
 

@@ -32,7 +32,16 @@ To narrow a view, search the names, descriptions and topics of its repositories,
 
 You can also go back to the ranking of any day collected in the last 90 days. Your current tastes, exclusions and dismissed repositories apply to it, and so does the latest known level of [unusual activity](#unusual-activity-compared-to-stars) of each repository.
 
-The address of the page holds the view, the window, the past day if any, the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes.
+Next to its rank, each repository shows how many ranks it gained or lost since the previous published day, or that it was not in that ranking. The comparison uses the same view and window, and your current profile and dismissed repositories for both days. Search and filters do not change it. There is none without an earlier day, nor when you show only Suspect repositories.
+
+Each card also shows:
+
+- **Star curve**: the new stars of each of the last 30 complete days, with the days of the window highlighted.
+- **Facts**: age, license, last push and website, as they were when the data was collected. The website of a [Suspect](#unusual-activity-compared-to-stars) repository is not shown.
+
+Saved and dismissed repositories have them too, as long as they are in the current data.
+
+The address of the page holds the view, the window, the past day if any, the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 
 > [!NOTE]
 > GitHub has no list of every rising repository. Each day the collector measures up to 900 candidates found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs, so some risers can be missed.
@@ -46,10 +55,10 @@ Stars usually come with forks, issues, pull requests and watchers. Trends compar
 - **Few watchers**: fewer than 0.5 per 1,000 stars.
 - **New owner**: a personal account created less than 30 days before the repository.
 
-| Level   | Rule                                                                                               | Effect                                                                   |
-| ------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Suspect | Few forks and at least two other signals                                                           | Hidden from All and For you unless you show only them, README not loaded |
-| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                  |
+| Level   | Rule                                                                                               | Effect                                                                                      |
+| ------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Suspect | Few forks and at least two other signals                                                           | Hidden from All and For you unless you show only them, README not loaded, website not shown |
+| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                                     |
 
 Neither level changes the trend score.
 
@@ -72,7 +81,7 @@ Then install and start the web app:
 
 ```sh
 pnpm install
-pnpm --filter @grasdouble/trends_web dev
+pnpm dev
 ```
 
 The app reads `apps/web/public/data/trends.json`, which is not committed. Get the collected data from the `data` branch of `origin`, past days included:

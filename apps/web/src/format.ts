@@ -7,6 +7,14 @@ export const WINDOW_LABELS: Readonly<Record<TrendWindow, string>> = {
   '30d': '1 month',
 };
 
+/** Short, to leave room for the star curve next to it. */
+export const GAIN_LABELS: Readonly<Record<TrendWindow, string>> = {
+  '24h': '24h gain',
+  '7d': '7-day gain',
+  '14d': '14-day gain',
+  '30d': '1-month gain',
+};
+
 const integerFormat = new Intl.NumberFormat('en');
 const compactFormat = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 const scoreFormat = new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -30,6 +38,23 @@ export const formatTime = (date: Date) => timeFormat.format(date);
 /** @param day `YYYY-MM-DD` */
 export const formatDay = (day: string, length: 'medium' | 'short' = 'medium') =>
   (length === 'short' ? shortDayFormat : dayFormat).format(new Date(day));
+
+const DAY_MS = 86_400_000;
+const ageFormat = new Intl.RelativeTimeFormat('en');
+
+/**
+ * Age of a day at the time of the collection, not at the current one.
+ * @param day `YYYY-MM-DD`
+ * @param collectedAt ISO 8601 date-time
+ */
+export function formatAge(day: string, collectedAt: string): string {
+  const days = Math.floor((Date.parse(collectedAt.slice(0, 10)) - Date.parse(day)) / DAY_MS);
+  // A push during the collection can be later than its start.
+  if (days <= 0) return 'today';
+  if (days < 61) return ageFormat.format(-days, 'day');
+  if (days < 730) return ageFormat.format(-Math.floor((days * 12) / 365), 'month');
+  return ageFormat.format(-Math.floor(days / 365), 'year');
+}
 
 export function formatCount(count: number, singular: string, plural: string): string {
   return `${formatInteger(count)} ${count === 1 ? singular : plural}`;

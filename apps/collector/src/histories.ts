@@ -1,4 +1,4 @@
-import type { MeasuredRepository, Repository, StarWeek } from '@grasdouble/trends_core';
+import type { MeasuredRepository, StarWeek } from '@grasdouble/trends_core';
 import { HISTORY_WEEKS } from '@grasdouble/trends_core';
 
 import type { GitHubClient } from './github-client.ts';
@@ -13,7 +13,7 @@ const CONCURRENCY = 4;
  */
 export async function fetchHistories(
   github: GitHubClient,
-  repositories: readonly Repository[]
+  repositories: readonly MeasuredRepository['repository'][]
 ): Promise<MeasuredRepository[]> {
   const measured: MeasuredRepository[] = [];
   const failures: string[] = [];

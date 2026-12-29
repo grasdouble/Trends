@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { StarWeek } from './scoring.ts';
-import { computeTrends, measureTrend } from './scoring.ts';
+import { computeTrends, lastCompleteDay, listDailyStars, measureTrend } from './scoring.ts';
 import { HISTORY_WEEKS, TREND_WINDOWS, WINDOW_DAYS } from './window.ts';
 
 const week = (sunday: string, days: number[]): StarWeek => ({
@@ -76,6 +76,30 @@ describe('measureTrend', () => {
         expect(measureTrend(10_000, oneStarPerDay, window, now).gain).toBe(WINDOW_DAYS[window]);
       }
     }
+  });
+});
+
+describe('listDailyStars', () => {
+  it('lists 30 complete days up to the last one, oldest first, with zeros before the history', () => {
+    const now = new Date('2026-12-29T15:30:00Z');
+    const dailyStars = listDailyStars(history, now);
+    expect(dailyStars).toHaveLength(30);
+    expect(dailyStars.slice(-10)).toEqual([700, 10, 20, 30, 40, 50, 60, 70, 1, 2]);
+    expect(dailyStars.slice(0, 14)).toEqual(Array(14).fill(0));
+    expect(lastCompleteDay(now)).toBe('2026-12-28');
+  });
+
+  it('closes a day at the same time as the windows, and adds up to their gain', () => {
+    for (const time of ['2026-12-28T08:59:59.999Z', '2026-12-28T09:00:00Z']) {
+      const now = new Date(time);
+      const dailyStars = listDailyStars(history, now);
+      for (const window of TREND_WINDOWS) {
+        const gain = dailyStars.slice(-WINDOW_DAYS[window]).reduce((sum, stars) => sum + stars, 0);
+        expect(gain).toBe(measureTrend(10_000, history, window, now).gain);
+      }
+    }
+    expect(lastCompleteDay(new Date('2026-12-28T08:59:59.999Z'))).toBe('2026-12-26');
+    expect(lastCompleteDay(new Date('2026-12-28T09:00:00Z'))).toBe('2026-12-27');
   });
 });
 

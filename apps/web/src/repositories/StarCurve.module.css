@@ -1,0 +1,28 @@
+/* Shares the line of the measures when it fits, and takes one of its own otherwise. */
+.curve {
+  display: block;
+  /* About 2px per day at least. */
+  flex: 1 1 3.5rem;
+  align-self: flex-end;
+  min-width: 0;
+  max-width: 12rem;
+  height: 2.25rem;
+}
+
+.other {
+  fill: var(--lufa-semantic-ui-text-tertiary);
+}
+
+.highlighted {
+  fill: var(--lufa-semantic-interactive-link-default);
+}
+
+@media (forced-colors: active) {
+  .other {
+    fill: GrayText;
+  }
+
+  .highlighted {
+    fill: Highlight;
+  }
+}

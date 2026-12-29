@@ -1,5 +1,5 @@
-import type { Repository } from '@grasdouble/trends_core';
-import { computeFlag } from '@grasdouble/trends_core';
+import type { Repository, RepositoryDetails } from '@grasdouble/trends_core';
+import { computeFlag, isWebUrl } from '@grasdouble/trends_core';
 
 import type { GitHubClient, GraphQLResult } from './github-client.ts';
 import { errorMessage, warn } from './log.ts';
@@ -20,6 +20,9 @@ const QUERY = `query ($ids: [ID!]!) {
       primaryLanguage { name }
       repositoryTopics(first: 20) { nodes { topic { name } } }
       createdAt
+      pushedAt
+      licenseInfo { spdxId }
+      homepageUrl
       forkCount
       hasIssuesEnabled
       issues { totalCount }
@@ -41,6 +44,12 @@ type RepositoryNode = {
   primaryLanguage: { name: string } | null;
   repositoryTopics: { nodes: { topic: { name: string } }[] };
   createdAt: string;
+  /** Null for an empty repository. */
+  pushedAt: string | null;
+  /** `NOASSERTION` for a license that GitHub does not recognize. */
+  licenseInfo: { spdxId: string | null } | null;
+  /** Whatever the owner typed. */
+  homepageUrl: string | null;
   forkCount: number;
   hasIssuesEnabled: boolean;
   issues: { totalCount: number };
@@ -52,7 +61,7 @@ type RepositoryNode = {
 
 export type Metadata = {
   /** By numeric id. */
-  repositories: Map<number, Repository>;
+  repositories: Map<number, Repository & RepositoryDetails>;
   /** Numeric ids of the repositories that are deleted, private or archived. */
   ineligible: Set<number>;
 };
@@ -74,11 +83,17 @@ export async function fetchMetadata(github: GitHubClient, entries: readonly Entr
       const missing = indexesOf(errors, 'NOT_FOUND');
       // Their nodes are incomplete, even when present.
       const unread = indexesOf(errors, 'RESOURCE_LIMITS_EXCEEDED');
+      const unknownLicenses = new Set(
+        errors.filter(({ path }) => path?.[2] === 'licenseInfo').map(({ path }) => path?.[1])
+      );
       for (const [index, { id }] of batch.entries()) {
         if (unread.has(index)) continue;
         const node = data?.nodes[index];
-        if (node && !node.isPrivate && !node.isArchived) metadata.repositories.set(id, toRepository(node));
-        else if (node || missing.has(index)) metadata.ineligible.add(id);
+        if (node && !node.isPrivate && !node.isArchived) {
+          const { license, ...repository } = toRepository(node);
+          // After an error, null does not mean that there is no license.
+          metadata.repositories.set(id, unknownLicenses.has(index) ? repository : { ...repository, license });
+        } else if (node || missing.has(index)) metadata.ineligible.add(id);
       }
 
       const retried = batch.filter((_, index) => unread.has(index));
@@ -100,7 +115,7 @@ function indexesOf(errors: NonNullable<GraphQLResult<unknown>['errors']>, errorT
   return new Set(errors.filter(({ type }) => type === errorType).map(({ path }) => path?.[1]));
 }
 
-function toRepository(node: RepositoryNode): Repository {
+function toRepository(node: RepositoryNode): Repository & RepositoryDetails {
   const flag = computeFlag({
     stars: node.stargazerCount,
     forks: node.forkCount,
@@ -109,6 +124,8 @@ function toRepository(node: RepositoryNode): Repository {
     createdAt: node.createdAt,
     ownerCreatedAt: node.owner.createdAt ?? null,
   });
+  const website = node.homepageUrl?.trim();
+  const spdxId = node.licenseInfo?.spdxId ?? 'NOASSERTION';
   return {
     id: Number(node.fullDatabaseId),
     fullName: node.nameWithOwner,
@@ -117,6 +134,10 @@ function toRepository(node: RepositoryNode): Repository {
     language: node.primaryLanguage?.name ?? null,
     topics: node.repositoryTopics.nodes.map(({ topic }) => topic.name),
     stars: node.stargazerCount,
+    createdOn: node.createdAt.slice(0, 10),
+    ...(node.pushedAt && { pushedOn: node.pushedAt.slice(0, 10) }),
+    license: node.licenseInfo && (spdxId === 'NOASSERTION' ? 'Other' : spdxId),
+    ...(website && isWebUrl(website) && { website }),
     ...(flag && { flag }),
   };
 }

@@ -415,17 +415,17 @@ describe('past days', () => {
     publishDay(OLDEST, repository(5, 'oldest'));
   });
 
-  it('shows a day once picked, and only then downloads it', async () => {
+  it('shows a day once picked, and only downloads the days on display and those before them', async () => {
     await open('#/all');
     expect([...select()!.options].map(({ value }) => value)).toEqual(['', PAST, OLDEST]);
     expect(names()).toEqual(['owner/latest', 'owner/both']);
-    expect(dayRequests()).toEqual(['index.json']);
+    expect(dayRequests()).toEqual(['index.json', `${PAST}.json`]);
 
     await pick(PAST);
     expect(names()).toEqual(['owner/both', 'owner/past']);
     expect(document.body.textContent).toContain('Past day: Dec 25, 2026');
     expect(document.body.textContent).toContain('2 repositories, 1 Suspect hidden');
-    expect(dayRequests()).toEqual(['index.json', `${PAST}.json`]);
+    expect(new Set(dayRequests())).toEqual(new Set(['index.json', `${PAST}.json`, `${OLDEST}.json`]));
 
     await click('Back to latest');
     expect(names()).toEqual(['owner/latest', 'owner/both']);

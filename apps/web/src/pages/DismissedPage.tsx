@@ -12,10 +12,12 @@ export type DismissedPageProps = {
   dismissed: readonly Repository[];
   /** Undefined until the data is loaded. */
   currentById: ReadonlyMap<number, TrendingRepository> | undefined;
+  /** Date-time of the current data. */
+  collectedAt: string | undefined;
   actions: RepositoryActions;
 };
 
-export function DismissedPage({ dismissed, currentById, actions }: DismissedPageProps) {
+export function DismissedPage({ dismissed, currentById, collectedAt, actions }: DismissedPageProps) {
   return (
     <>
       <PageHeader
@@ -35,7 +37,8 @@ export function DismissedPage({ dismissed, currentById, actions }: DismissedPage
             return (
               <RepositoryCard
                 repository={repository}
-                isSnapshot={!current}
+                collectedAt={current && collectedAt}
+                website={current?.website}
                 note={currentById && !current && <NotCollectedNote />}
               >
                 <RemovalButton iconLeft="plus" label="Restore" repository={repository} onRemove={actions.restore} />

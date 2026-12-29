@@ -10,6 +10,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm -r run build",
+    "dev": "pnpm --filter @grasdouble/trends_web dev",
     "format": "prettier --write .",
     "lint": "pnpm -r run lint && prettier --check .",
     "test": "pnpm -r run test",

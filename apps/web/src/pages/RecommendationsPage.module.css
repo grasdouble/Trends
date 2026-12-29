@@ -39,6 +39,14 @@
   margin-bottom: var(--lufa-semantic-ui-spacing-compact);
 }
 
+/* Keeps the buttons of the row of tabs beside each other. */
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  align-items: flex-start;
+}
+
 /* Large enough for a finger. */
 .smallButton {
   flex: none;

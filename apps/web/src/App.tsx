@@ -19,6 +19,7 @@ import { SettingsPage } from './pages/SettingsPage.tsx';
 import { ReadmePanel } from './readme/ReadmePanel.tsx';
 import { createRepositoryActions } from './repositories/repository-actions.ts';
 import { navigate, navigateTyping, redirect, routeHref, trendingHref, useAppLocation } from './routing.ts';
+import { shareLink } from './share.ts';
 import { useUserState } from './storage/storage.ts';
 import { UserStateProblemBanner } from './storage/UserStateProblemBanner.tsx';
 import { Toast } from './ui/Toast.tsx';
@@ -74,6 +75,12 @@ export function App() {
   const isDayPending = query.day !== null && (latestDay === undefined || days === null);
   const unavailableDay = isDayPending || isDayPublished || query.day === latestDay ? null : query.day;
 
+  const displayedStatus = pastDay ? pastDay.ranking.status : trends.status;
+  // Most recent first: the one before the day on display. Only downloaded once that day is there.
+  const previousDate = pastDays[isDayPublished && query.day !== null ? pastDays.indexOf(query.day) + 1 : 0];
+  const canCompare = page === 'home' && !isDayPending && displayedStatus === 'ready';
+  const previousDay = usePastDay(canCompare ? (previousDate ?? null) : null, latestGeneratedAt);
+
   const { defaultWindow } = userState.profile;
   const trendWindow = query.window ?? defaultWindow;
   /** The current page with changes. Says everything it shows, whatever the defaults of whoever opens it. */
@@ -126,19 +133,38 @@ export function App() {
             currentById={currentById}
             pastDays={pastDays}
             pastDay={pastDay}
+            previousDay={previousDay}
             isDayPending={isDayPending}
             unavailableDay={unavailableDay}
             onUnavailableDayClose={() => redirect(hrefWith({}))}
             onReload={reload}
             onRefresh={() => void refreshAndTell()}
             isRefreshing={isRefreshing}
+            onShareView={(url) =>
+              void shareLink(
+                { title: 'Trending repositories', url, subject: 'this view', fallbackHint: 'Try again in a browser.' },
+                setToast
+              )
+            }
             userState={userState}
             actions={actions}
           />
         )}
-        {route === 'saved' && <SavedPage saved={userState.saved} currentById={currentById} actions={actions} />}
+        {route === 'saved' && (
+          <SavedPage
+            saved={userState.saved}
+            currentById={currentById}
+            collectedAt={latestGeneratedAt}
+            actions={actions}
+          />
+        )}
         {route === 'dismissed' && (
-          <DismissedPage dismissed={userState.dismissed} currentById={currentById} actions={actions} />
+          <DismissedPage
+            dismissed={userState.dismissed}
+            currentById={currentById}
+            collectedAt={latestGeneratedAt}
+            actions={actions}
+          />
         )}
         {route === 'settings' && <SettingsPage userState={userState} trending={trending} />}
       </main>

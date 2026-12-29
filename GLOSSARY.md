@@ -44,6 +44,10 @@ _Avoid_: Suspicious, risky, unsafe
 The **Trending** repositories of one past day, ranked by the **Trend score** they had that day. The **User**'s current **Profile** and **Dismissed** repositories apply to it, and so do the latest known **Suspect** and **Caution** levels.
 _Avoid_: Archive, history, snapshot
 
+**Rank change**:
+The number of ranks a **Repository** gained or lost since the closest earlier **Daily ranking**, in the same view and **Window**. The **User**'s current **Profile** and **Dismissed** repositories and the latest known **Suspect** levels apply to both days; **Filters** never change it. A repository that was not in that earlier ranking is New: this says nothing about its age.
+_Avoid_: Progression, movement, evolution
+
 **Recommendation**:
 A **Trending** **Repository** presented to a **User**, ranked by **Trend score**. A repository that is not trending is never a recommendation.
 _Avoid_: Suggestion, result

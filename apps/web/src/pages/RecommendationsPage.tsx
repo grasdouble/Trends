@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { Filters, TrendingRepository, TrendsData, TrendWindow, UserState } from '@grasdouble/trends_core';
 import { Alert, Button, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
 import {
+  createRankComparer,
   hasFilters,
   hasTastes,
   narrowRecommendations,
@@ -24,9 +25,10 @@ import { InstallHint } from '../install/InstallHint.tsx';
 import { ReadmeButton, RemovalButton, SaveButton, ShareButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
-import { routeHref } from '../routing.ts';
+import { routeHref, trendingHref } from '../routing.ts';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
+import { ShareIcon } from '../ui/ShareIcon.tsx';
 import { Tabs } from '../ui/Tabs.tsx';
 import { ActiveFilters } from './ActiveFilters.tsx';
 import { DayPicker } from './DayPicker.tsx';
@@ -61,6 +63,8 @@ export type RecommendationsPageProps = {
   pastDays: readonly string[];
   /** The past day on display; `null` for the latest. */
   pastDay: PastDay | null;
+  /** The closest published day before the one on display; `null` when there is none or it is too early to load it. */
+  previousDay: PastDay | null;
   /** A past day is asked for, but the published days are not known yet. */
   isDayPending: boolean;
   /** The past day asked for when it is not published: the latest one is on display instead. */
@@ -69,6 +73,8 @@ export type RecommendationsPageProps = {
   onReload: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
+  /** Shares the address of the page on screen. */
+  onShareView: (url: string) => void;
   userState: UserState;
   actions: RepositoryActions;
 };
@@ -76,6 +82,7 @@ export type RecommendationsPageProps = {
 export function RecommendationsPage(props: RecommendationsPageProps) {
   const { view, window, search, filters, onChange, onSearchChange, trends, pastDays, pastDay } = props;
   const { isDayPending, unavailableDay, onUnavailableDayClose, onReload, onRefresh, isRefreshing } = props;
+  const { onShareView } = props;
   const [suspectsOnly, setSuspectsOnly] = useState(false);
   const [isSearchOpened, setIsSearchOpened] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -124,18 +131,36 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
         value={view}
         onChange={(newView) => onChange({ view: newView })}
         trailing={
-          <Button
-            ref={searchButtonRef}
-            appearance="ghost"
-            variant="neutral"
-            size="sm"
-            iconLeft="search"
-            className={styles.smallButton}
-            title="Search"
-            aria-label="Search"
-            aria-expanded={isSearchOpen}
-            onClick={isSearchOpen ? closeSearch : openSearch}
-          />
+          <div className={styles.actions}>
+            <Button
+              ref={searchButtonRef}
+              appearance="ghost"
+              variant="neutral"
+              size="sm"
+              iconLeft="search"
+              className={styles.smallButton}
+              title="Search"
+              aria-label="Search"
+              aria-expanded={isSearchOpen}
+              onClick={isSearchOpen ? closeSearch : openSearch}
+            />
+            <Button
+              appearance="ghost"
+              variant="neutral"
+              size="sm"
+              className={styles.smallButton}
+              title="Share view"
+              aria-label="Share view"
+              // Built from what is on screen: the address can lag behind it, and a plain #/ holds none of it.
+              onClick={() =>
+                onShareView(
+                  `${location.origin}${location.pathname}${trendingHref(view, { window, day: pastDay?.day ?? null, search, filters })}`
+                )
+              }
+            >
+              <ShareIcon />
+            </Button>
+          </div>
         }
       >
         <div ref={toolbarRef} className={styles.toolbar}>
@@ -309,6 +334,7 @@ function Recommendations({
   data,
   isStale,
   currentById,
+  previousDay,
   userState,
   actions,
   suspectsOnly,
@@ -317,7 +343,7 @@ function Recommendations({
   onNarrowingClear,
 }: Pick<
   RecommendationsPageProps,
-  'view' | 'window' | 'search' | 'filters' | 'hrefWith' | 'currentById' | 'userState' | 'actions'
+  'view' | 'window' | 'search' | 'filters' | 'hrefWith' | 'currentById' | 'previousDay' | 'userState' | 'actions'
 > & {
   data: TrendsData;
   isStale: boolean;
@@ -329,10 +355,12 @@ function Recommendations({
 }) {
   const { generatedAt, repositories } = data;
   const { profile, saved, dismissed } = userState;
-  const all = useMemo(
-    () => (view === 'all' ? selectAll : selectForYou)(repositories, window, { profile, dismissed }),
-    [view, repositories, window, profile, dismissed]
+  const select = useCallback(
+    (from: readonly TrendingRepository[]) =>
+      (view === 'all' ? selectAll : selectForYou)(from, window, { profile, dismissed }),
+    [view, window, profile, dismissed]
   );
+  const all = useMemo(() => select(repositories), [select, repositories]);
   const unsuspected = useMemo(() => withoutSuspects(all), [all]);
   const suspects = useMemo(() => onlySuspects(all), [all]);
   const matches = useMemo(() => narrowRecommendations(unsuspected, search, filters), [unsuspected, search, filters]);
@@ -341,6 +369,13 @@ function Recommendations({
   const total = suspectsOnly ? suspects.length : unsuspected.length;
   const isSearching = search.trim() !== '';
   const isNarrowed = isSearching || hasFilters(filters);
+  const previousRepositories = previousDay?.ranking.status === 'ready' ? previousDay.ranking.data.repositories : null;
+  // The rank of a Suspect repository among the others of its kind says nothing: its mode has no comparison.
+  const compareRank = useMemo(
+    () =>
+      previousRepositories && !suspectsOnly ? createRankComparer(withoutSuspects(select(previousRepositories))) : null,
+    [previousRepositories, suspectsOnly, select]
+  );
   const savedIds = useMemo(() => new Set(saved.map(({ id }) => id)), [saved]);
 
   const countText = () => {
@@ -428,7 +463,17 @@ function Recommendations({
             return (
               <RepositoryCard
                 repository={repository}
-                recommendation={{ rank, trend, windowLabel: WINDOW_LABELS[window] }}
+                recommendation={{
+                  rank,
+                  trend,
+                  window,
+                  rankChange:
+                    compareRank && previousDay
+                      ? { change: compareRank(repository.id, rank), since: previousDay.day }
+                      : undefined,
+                }}
+                collectedAt={generatedAt}
+                website={isSuspect ? undefined : current?.website}
                 filtering={{ filters, onChange: onFiltersChange }}
                 headerAction={!isSuspect && <ShareButton repository={target} actions={actions} />}
               >

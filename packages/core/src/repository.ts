@@ -27,7 +27,23 @@ export type Trend = {
 /** Only holds the windows in which the repository is trending. */
 export type Trends = Partial<Record<TrendWindow, Trend>>;
 
-export type TrendingRepository = Repository & { trends: Trends };
+/** What is only known about a repository of the data, never kept in a snapshot. Absent from older data. */
+export type RepositoryDetails = {
+  /** Day of the creation, as `YYYY-MM-DD`. */
+  createdOn?: string;
+  /** Day of the last push, as `YYYY-MM-DD`. */
+  pushedOn?: string;
+  /** SPDX identifier, or `Other`; `null` when the repository has none. */
+  license?: string | null;
+  website?: string;
+};
+
+export type TrendingRepository = Repository &
+  RepositoryDetails & {
+    trends: Trends;
+    /** New stars of each of the last 30 complete days, oldest first. Absent from older data. */
+    dailyStars?: number[];
+  };
 
 /** JSON document published by the collector and read by the web app. */
 export type TrendsData = {

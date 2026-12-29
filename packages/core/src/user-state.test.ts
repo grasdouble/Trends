@@ -30,6 +30,20 @@ describe('saved and dismissed repositories', () => {
     expect(state.saved).toEqual([{ ...snapshot, id: 2 }, snapshot]);
   });
 
+  it('leaves out what only the current data tells', () => {
+    const current = {
+      ...snapshot,
+      trends: {},
+      dailyStars: [1, 2, 3],
+      createdOn: '2026-01-01',
+      pushedOn: '2026-12-27',
+      license: 'MIT',
+      website: 'https://example.com',
+    };
+    expect(saveRepository(createUserState(), current).saved).toEqual([snapshot]);
+    expect(dismissRepository(createUserState(), current).dismissed).toEqual([snapshot]);
+  });
+
   it('keeps the flag of a snapshot', () => {
     const flagged: Repository = { ...snapshot, flag: { level: 'caution', reasons: ['few-forks', 'new-owner'] } };
     expect(saveRepository(createUserState(), flagged).saved).toEqual([flagged]);
