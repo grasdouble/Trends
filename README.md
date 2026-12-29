@@ -114,7 +114,7 @@ Without `--limit`, a run measures up to 900 repositories and uses about as many 
 | [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json` and `pool.json`. Also publishes the `data` branch for the web app |
 | [`apps/web`](apps/web)             | React app, reads `trends.json`                                                                                          |
 
-The [Collect](.github/workflows/collect.yml) workflow runs every day. It stores its results on the `data` branch, then deploys the site. Each deployment derives the daily rankings of the last 90 days from the history of that branch: one file per UTC day, from the last run of that day. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
+The [Collect](.github/workflows/collect.yml) workflow runs every day, at 09:17 UTC and retries at 10:47, 12:47 and 15:47 UTC, since GitHub can delay or drop scheduled runs. A retry only collects when the day's data is still missing. It stores its results on the `data` branch, then deploys the site. Each deployment derives the daily rankings of the last 90 days from the history of that branch: one file per UTC day, from the last run of that day. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
 
 To stop reading the GitHub trending page, set `useTrendingPage` to `false` in [`settings.ts`](apps/collector/src/settings.ts).
 
