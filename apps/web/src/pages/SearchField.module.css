@@ -1,0 +1,26 @@
+.search {
+  display: flex;
+  flex-basis: 100%;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  max-width: 40rem;
+}
+
+/* iOS zooms in on fields whose text is smaller than 16px. */
+.search > .input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  font-size: 1rem;
+}
+
+/* The button next to the field does the same, in every browser. */
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Tall enough for a finger. */
+.close {
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}

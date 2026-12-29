@@ -10,6 +10,7 @@ export type RepositoryActions = {
   dismiss: (repository: Repository) => void;
   restore: (repository: Repository) => void;
   openReadme: (repository: Repository) => void;
+  share: (repository: Repository) => void;
 };
 
 export function createRepositoryActions(
@@ -35,5 +36,28 @@ export function createRepositoryActions(
       showToast({ text: `Restored ${repository.fullName}`, onUndo: () => dismiss(repository) });
     },
     openReadme,
+    share: (repository) => void shareRepository(repository, showToast),
   };
+}
+
+/** Opens the native share sheet; without one, or when it fails, copies the link. */
+async function shareRepository({ fullName, url }: Repository, showToast: (message: ToastMessage) => void) {
+  if ('share' in navigator) {
+    try {
+      await navigator.share({ title: fullName, url });
+      return;
+    } catch (error) {
+      // Cancelled by the user, or a second tap while the sheet is already open.
+      const { name } = error as DOMException;
+      if (name === 'AbortError' || name === 'InvalidStateError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast({ text: `Link to ${fullName} copied` });
+  } catch {
+    showToast({
+      text: `The link to ${fullName} could not be shared nor copied. Open it on GitHub to copy its address.`,
+    });
+  }
 }

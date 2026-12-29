@@ -28,6 +28,10 @@ _Avoid_: Rank, rating, velocity
 The tastes (languages and topics) and exclusions a **User** can declare, and change at any time. It is optional. Tastes select what **For you** shows; exclusions remove repositories from every view. Neither changes the ranking.
 _Avoid_: Preferences, account
 
+**Filter**:
+A language or topic the **User** picks to narrow **All** or **For you** for a while. Filters add up: a **Repository** must match all of them. Unlike the **Profile**, they are not tastes nor exclusions, and they can be shared in a link. They change neither the **Trend score** nor the rank of what they keep.
+_Avoid_: Preference, taste, exclusion, tag
+
 **Suspect**:
 The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All** and **For you** unless the **User** asks to see only the **Suspect** ones, and its **Trend score** does not change.
 _Avoid_: Fake, bought, fraudulent, spam

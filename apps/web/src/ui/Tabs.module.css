@@ -1,8 +1,14 @@
+.bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--lufa-semantic-ui-spacing-default);
+  border-bottom: 1px solid var(--lufa-semantic-ui-border-default);
+}
+
 .list {
   display: flex;
   gap: var(--lufa-semantic-ui-spacing-comfortable);
-  margin-bottom: var(--lufa-semantic-ui-spacing-default);
-  border-bottom: 1px solid var(--lufa-semantic-ui-border-default);
 }
 
 .tab {

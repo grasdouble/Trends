@@ -28,7 +28,11 @@ Two views show the same ranking, always by descending trend score:
 
 Trends opens on All. Once you pick languages or topics in the settings, it opens on For you.
 
+To narrow a view, search the names, descriptions and topics of its repositories, or tap the languages and topics on the cards. These filters add up and never change your profile. Each repository keeps the rank it has in the whole view.
+
 You can also go back to the ranking of any day collected in the last 90 days. Your current tastes, exclusions and dismissed repositories apply to it, and so does the latest known level of [unusual activity](#unusual-activity-compared-to-stars) of each repository.
+
+The address of the page holds the view, the window, the past day if any, the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes.
 
 > [!NOTE]
 > GitHub has no list of every rising repository. Each day the collector measures up to 900 candidates found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs, so some risers can be missed.

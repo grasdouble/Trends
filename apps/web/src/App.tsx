@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IconName } from '@grasdouble/lufa_design-system';
 import type { Repository, TrendWindow } from '@grasdouble/trends_core';
 import { Icon, useTheme } from '@grasdouble/lufa_design-system';
-import { hasTastes } from '@grasdouble/trends_core';
+import { hasFilters, hasTastes } from '@grasdouble/trends_core';
 
 import type { RefreshOutcome } from './data/useTrendsData.ts';
-import type { Route } from './routing.ts';
+import type { TrendingChange } from './pages/RecommendationsPage.tsx';
+import type { Route, TrendingQuery, View } from './routing.ts';
 import type { ToastMessage } from './ui/Toast.tsx';
 import styles from './App.module.css';
 import { usePastDay } from './data/usePastDay.ts';
@@ -17,7 +18,7 @@ import { SavedPage } from './pages/SavedPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { ReadmePanel } from './readme/ReadmePanel.tsx';
 import { createRepositoryActions } from './repositories/repository-actions.ts';
-import { routeHref, useRoute } from './routing.ts';
+import { navigate, navigateTyping, redirect, routeHref, trendingHref, useAppLocation } from './routing.ts';
 import { useUserState } from './storage/storage.ts';
 import { UserStateProblemBanner } from './storage/UserStateProblemBanner.tsx';
 import { Toast } from './ui/Toast.tsx';
@@ -40,13 +41,9 @@ const REFRESH_MESSAGES: Readonly<Record<RefreshOutcome, string>> = {
 export function App() {
   // Applies the stored color mode, or the one of the system, to the document.
   useTheme();
-  const route = useRoute();
+  const { route, query } = useAppLocation();
   const { userState, problem } = useUserState();
   const { trends, days, reload, refresh, isRefreshing } = useTrendsData();
-  /** Null until the user picks one: the default window applies. */
-  const [pickedWindow, setPickedWindow] = useState<TrendWindow | null>(null);
-  /** Null for the latest day. */
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [readmeRepository, setReadmeRepository] = useState<Repository | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
@@ -69,12 +66,25 @@ export function App() {
   );
 
   const latestGeneratedAt = trends.status === 'ready' ? trends.data.generatedAt : undefined;
-  const pastDays = useMemo(
-    () => (latestGeneratedAt ? days.filter((day) => day < latestGeneratedAt.slice(0, 10)) : []),
-    [days, latestGeneratedAt]
-  );
-  // A refresh can take the picked day out of the list.
-  const pastDay = usePastDay(pickedDay !== null && pastDays.includes(pickedDay) ? pickedDay : null, latestGeneratedAt);
+  const latestDay = latestGeneratedAt?.slice(0, 10);
+  const pastDays = useMemo(() => (latestDay && days ? days.filter((day) => day < latestDay) : []), [days, latestDay]);
+  // A link can hold any day, and a refresh can take the one on display out of the list.
+  const isDayPublished = query.day !== null && pastDays.includes(query.day);
+  const pastDay = usePastDay(isDayPublished ? query.day : null, latestGeneratedAt);
+  const isDayPending = query.day !== null && (latestDay === undefined || days === null);
+  const unavailableDay = isDayPending || isDayPublished || query.day === latestDay ? null : query.day;
+
+  const { defaultWindow } = userState.profile;
+  const trendWindow = query.window ?? defaultWindow;
+  /** The current page with changes. Says everything it shows, whatever the defaults of whoever opens it. */
+  const hrefWith = ({ view: newView = view, ...change }: TrendingChange) =>
+    trendingHref(newView, {
+      ...query,
+      window: trendWindow,
+      day: isDayPending || isDayPublished ? query.day : null,
+      ...change,
+    });
+  const trendingLink = useTrendingLink(page === 'home' ? query : null, defaultView, defaultWindow);
 
   const currentReadmeRepository = readmeRepository && currentById?.get(readmeRepository.id);
 
@@ -90,7 +100,7 @@ export function App() {
             {PAGES.map(({ route: target, label, icon }) => (
               <a
                 key={target}
-                href={routeHref(target)}
+                href={target === 'home' ? trendingLink : routeHref(target)}
                 aria-current={target === page ? 'page' : undefined}
                 className={styles.navLink}
               >
@@ -106,13 +116,19 @@ export function App() {
         {page === 'home' && (
           <RecommendationsPage
             view={view}
-            window={pickedWindow ?? userState.profile.defaultWindow}
-            onWindowChange={setPickedWindow}
+            window={trendWindow}
+            search={query.search}
+            filters={query.filters}
+            hrefWith={hrefWith}
+            onChange={(change) => navigate(hrefWith(change))}
+            onSearchChange={(search) => navigateTyping(hrefWith({ search }))}
             trends={trends}
             currentById={currentById}
             pastDays={pastDays}
             pastDay={pastDay}
-            onDayChange={setPickedDay}
+            isDayPending={isDayPending}
+            unavailableDay={unavailableDay}
+            onUnavailableDayClose={() => redirect(hrefWith({}))}
             onReload={reload}
             onRefresh={() => void refreshAndTell()}
             isRefreshing={isRefreshing}
@@ -136,6 +152,25 @@ export function App() {
       )}
     </div>
   );
+}
+
+/**
+ * Link of the Trending page in the navigation: keeps what it showed when the user comes back from another page.
+ * @param query `null` on the other pages
+ */
+function useTrendingLink(query: TrendingQuery | null, defaultView: View, defaultWindow: TrendWindow): string {
+  const [last, setLast] = useState<{ query: TrendingQuery | null; window: TrendWindow | null }>({
+    query: null,
+    window: null,
+  });
+  if (query && query !== last.query) {
+    // The default window is not a choice: changing it in the settings must have an effect.
+    setLast({ query, window: query.window === defaultWindow ? null : query.window });
+  }
+  if (!last.query) return routeHref('home');
+  const { day, search, filters } = last.query;
+  if (!last.window && !day && !search && !hasFilters(filters)) return routeHref('home');
+  return trendingHref(defaultView, { ...last.query, window: last.window ?? defaultWindow });
 }
 
 /** Does what a browser does when loading another page: title, scroll and focus go back to the start. */

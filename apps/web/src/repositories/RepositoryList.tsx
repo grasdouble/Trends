@@ -14,7 +14,7 @@ export type RepositoryListProps<T> = {
   items: readonly T[];
   getRepository: (item: T) => Repository;
   /** Renders the card of an item. */
-  children: (item: T, index: number) => ReactNode;
+  children: (item: T) => ReactNode;
 };
 
 export function RepositoryList<T>({ label, items, getRepository, children }: RepositoryListProps<T>) {
@@ -22,8 +22,8 @@ export function RepositoryList<T>({ label, items, getRepository, children }: Rep
   return (
     <>
       <ol className={styles.list} aria-label={label}>
-        {items.slice(0, visibleCount).map((item, index) => (
-          <li key={getRepository(item).id}>{children(item, index)}</li>
+        {items.slice(0, visibleCount).map((item) => (
+          <li key={getRepository(item).id}>{children(item)}</li>
         ))}
       </ol>
       {items.length > visibleCount && (

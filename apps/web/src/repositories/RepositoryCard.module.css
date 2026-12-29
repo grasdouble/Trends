@@ -5,8 +5,25 @@
   height: 100%;
 }
 
+.header {
+  display: flex;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  align-items: flex-start;
+}
+
+/* Tall enough for a finger, without making the card taller nor moving away from its corner. */
+.header > button {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -0.25rem -0.5rem -0.25rem 0;
+  padding: 0;
+}
+
 .title {
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: var(--lufa-semantic-ui-spacing-compact);
   align-items: baseline;
 }

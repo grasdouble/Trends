@@ -1,0 +1,19 @@
+.filters {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  align-items: center;
+  min-width: 0;
+}
+
+.list {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  max-width: 100%;
+}

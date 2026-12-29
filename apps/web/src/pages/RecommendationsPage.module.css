@@ -27,6 +27,11 @@
   font-weight: 600;
 }
 
+.notice {
+  flex: 1;
+  min-width: 0;
+}
+
 .summary {
   display: flex;
   gap: var(--lufa-semantic-ui-spacing-compact);
@@ -34,9 +39,10 @@
   margin-bottom: var(--lufa-semantic-ui-spacing-compact);
 }
 
-/* Tall enough for a finger. */
+/* Large enough for a finger. */
 .smallButton {
   flex: none;
+  min-width: 2.5rem;
   min-height: 2.5rem;
 }
 

@@ -2,6 +2,7 @@ import type { Repository } from '@grasdouble/trends_core';
 import { Button } from '@grasdouble/lufa_design-system';
 
 import type { RepositoryActions } from './repository-actions.ts';
+import { ShareIcon } from '../ui/ShareIcon.tsx';
 
 type ActionButtonProps = {
   repository: Repository;
@@ -44,6 +45,21 @@ export function ReadmeButton({ repository, actions }: ActionButtonProps) {
       onClick={() => actions.openReadme(repository)}
     >
       README
+    </Button>
+  );
+}
+
+export function ShareButton({ repository, actions }: ActionButtonProps) {
+  return (
+    <Button
+      appearance="ghost"
+      variant="neutral"
+      size="sm"
+      title="Share"
+      aria-label={`Share ${repository.fullName}`}
+      onClick={() => actions.share(repository)}
+    >
+      <ShareIcon />
     </Button>
   );
 }

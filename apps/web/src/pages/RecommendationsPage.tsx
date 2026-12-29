@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
-import type { TrendingRepository, TrendsData, TrendWindow, UserState } from '@grasdouble/trends_core';
+import type { Filters, TrendingRepository, TrendsData, TrendWindow, UserState } from '@grasdouble/trends_core';
 import { Alert, Button, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
 import {
+  hasFilters,
   hasTastes,
+  narrowRecommendations,
+  NO_FILTERS,
   onlySuspects,
   selectAll,
   selectForYou,
@@ -14,19 +18,23 @@ import {
 import type { PastDay } from '../data/usePastDay.ts';
 import type { TrendsDataState } from '../data/useTrendsData.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
+import type { TrendingQuery, View } from '../routing.ts';
 import { formatCount, formatDateTime, formatDay, formatInteger, WINDOW_LABELS } from '../format.ts';
 import { InstallHint } from '../install/InstallHint.tsx';
-import { ReadmeButton, RemovalButton, SaveButton } from '../repositories/RepositoryActionButtons.tsx';
+import { ReadmeButton, RemovalButton, SaveButton, ShareButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
-import { navigate, routeHref } from '../routing.ts';
+import { routeHref } from '../routing.ts';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { Tabs } from '../ui/Tabs.tsx';
+import { ActiveFilters } from './ActiveFilters.tsx';
 import { DayPicker } from './DayPicker.tsx';
 import styles from './RecommendationsPage.module.css';
+import { SearchField } from './SearchField.tsx';
 
-type View = 'for-you' | 'all';
+/** What to change on the page; the rest stays. */
+export type TrendingChange = Partial<TrendingQuery> & { view?: View };
 
 const VIEWS = [
   { value: 'for-you', label: 'For you' },
@@ -38,7 +46,13 @@ const WINDOW_OPTIONS = TREND_WINDOWS.map((value) => ({ value, label: WINDOW_LABE
 export type RecommendationsPageProps = {
   view: View;
   window: TrendWindow;
-  onWindowChange: (window: TrendWindow) => void;
+  search: string;
+  filters: Filters;
+  /** Link to the page with changes. */
+  hrefWith: (change: TrendingChange) => string;
+  onChange: (change: TrendingChange) => void;
+  /** Called for each keystroke. */
+  onSearchChange: (search: string) => void;
   /** The latest data. */
   trends: TrendsDataState;
   /** Repositories of the latest data; undefined until it is loaded. */
@@ -47,8 +61,11 @@ export type RecommendationsPageProps = {
   pastDays: readonly string[];
   /** The past day on display; `null` for the latest. */
   pastDay: PastDay | null;
-  /** `null` for the latest. */
-  onDayChange: (day: string | null) => void;
+  /** A past day is asked for, but the published days are not known yet. */
+  isDayPending: boolean;
+  /** The past day asked for when it is not published: the latest one is on display instead. */
+  unavailableDay: string | null;
+  onUnavailableDayClose: () => void;
   onReload: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
@@ -57,17 +74,77 @@ export type RecommendationsPageProps = {
 };
 
 export function RecommendationsPage(props: RecommendationsPageProps) {
-  const { view, window, onWindowChange, trends, pastDays, pastDay, onDayChange, onReload } = props;
-  const { onRefresh, isRefreshing } = props;
+  const { view, window, search, filters, onChange, onSearchChange, trends, pastDays, pastDay } = props;
+  const { isDayPending, unavailableDay, onUnavailableDayClose, onReload, onRefresh, isRefreshing } = props;
   const [suspectsOnly, setSuspectsOnly] = useState(false);
-  const ranking = pastDay?.ranking ?? trends;
+  const [isSearchOpened, setIsSearchOpened] = useState(false);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const searchFieldRef = useRef<HTMLInputElement>(null);
+
+  // A search coming from a link or from the history shows its field too.
+  const isSearchOpen = isSearchOpened || search !== '';
+  const ranking =
+    isDayPending && trends.status === 'ready' ? { status: 'loading' as const } : (pastDay?.ranking ?? trends);
+
+  const openSearch = () => {
+    // iOS only shows the keyboard when the field gets the focus during the tap.
+    flushSync(() => setIsSearchOpened(true));
+    searchFieldRef.current?.focus();
+  };
+
+  /** Closing clears: a search must not go on unseen. */
+  const closeSearch = () => {
+    setIsSearchOpened(false);
+    if (search !== '') onSearchChange('');
+    searchButtonRef.current?.focus();
+  };
+
+  const clearNarrowing = () => {
+    setIsSearchOpened(false);
+    onChange({ search: '', filters: NO_FILTERS });
+    focusMain();
+  };
+
+  const changeFiltersFromCard = (newFilters: Filters) => {
+    const button = document.activeElement;
+    flushSync(() => onChange({ filters: newFilters }));
+    // The card can be further down than what the list renders.
+    if (!button?.isConnected) focusMain();
+    // Shows the filters and the best ranked matches, rather than whatever is now at this scroll position.
+    if (toolbarRef.current && toolbarRef.current.getBoundingClientRect().top < 0) toolbarRef.current.scrollIntoView();
+  };
   return (
     <>
       <InstallHint />
       <VisuallyHidden as="h1">Trending repositories</VisuallyHidden>
-      <Tabs label="View" tabs={VIEWS} value={view} onChange={navigate}>
-        <div className={styles.toolbar}>
-          <SegmentedControl label="Window" options={WINDOW_OPTIONS} value={window} onChange={onWindowChange} />
+      <Tabs
+        label="View"
+        tabs={VIEWS}
+        value={view}
+        onChange={(newView) => onChange({ view: newView })}
+        trailing={
+          <Button
+            ref={searchButtonRef}
+            appearance="ghost"
+            variant="neutral"
+            size="sm"
+            iconLeft="search"
+            className={styles.smallButton}
+            title="Search"
+            aria-label="Search"
+            aria-expanded={isSearchOpen}
+            onClick={isSearchOpen ? closeSearch : openSearch}
+          />
+        }
+      >
+        <div ref={toolbarRef} className={styles.toolbar}>
+          <SegmentedControl
+            label="Window"
+            options={WINDOW_OPTIONS}
+            value={window}
+            onChange={(newWindow) => onChange({ window: newWindow })}
+          />
           {trends.status === 'ready' && (
             <div className={styles.data}>
               {pastDays.length > 0 && (
@@ -75,7 +152,7 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
                   latestDay={trends.data.generatedAt.slice(0, 10)}
                   pastDays={pastDays}
                   value={pastDay?.day ?? null}
-                  onChange={onDayChange}
+                  onChange={(day) => onChange({ day })}
                 />
               )}
               {/* Not disabled while refreshing: that would drop the keyboard focus. */}
@@ -91,6 +168,21 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
               </Button>
             </div>
           )}
+          {isSearchOpen && (
+            <SearchField
+              ref={searchFieldRef}
+              value={search}
+              onChange={(newSearch) => {
+                // Emptying the field must not take it away.
+                setIsSearchOpened(true);
+                onSearchChange(newSearch);
+              }}
+              onClose={closeSearch}
+            />
+          )}
+          {hasFilters(filters) && (
+            <ActiveFilters filters={filters} onChange={(newFilters) => onChange({ filters: newFilters })} />
+          )}
           {window === '24h' && (
             <Text variant="body-small" color="secondary" className={styles.wide}>
               24h is the last complete GitHub day before the collection.
@@ -99,9 +191,27 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
           {pastDay && (
             <Alert className={`${styles.wide} ${styles.pastDay}`}>
               <span>Past day: {formatDay(pastDay.day)}</span>
-              <Button appearance="ghost" variant="info" size="sm" onClick={() => onDayChange(null)}>
+              <Button appearance="ghost" variant="info" size="sm" onClick={() => onChange({ day: null })}>
                 Back to latest
               </Button>
+            </Alert>
+          )}
+          {unavailableDay !== null && (
+            <Alert variant="warning" className={`${styles.wide} ${styles.pastDay}`}>
+              <span className={styles.notice}>
+                The ranking of {formatDay(unavailableDay)} is not available. This is the latest one.
+              </span>
+              <Button
+                appearance="ghost"
+                variant="neutral"
+                size="sm"
+                iconLeft="x"
+                aria-label="Close this notice"
+                onClick={() => {
+                  onUnavailableDayClose();
+                  focusMain();
+                }}
+              />
             </Alert>
           )}
         </div>
@@ -112,6 +222,8 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
             isStale={!pastDay && trends.status === 'ready' && trends.isStale}
             suspectsOnly={suspectsOnly}
             onSuspectsOnlyChange={setSuspectsOnly}
+            onFiltersChange={changeFiltersFromCard}
+            onNarrowingClear={clearNarrowing}
           />
         ) : pastDay ? (
           <PastDayStatus status={ranking.status} onRetry={pastDay.retry} />
@@ -121,6 +233,11 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
       </Tabs>
     </>
   );
+}
+
+/** For a control that takes itself away. */
+function focusMain() {
+  document.querySelector('main')?.focus({ preventScroll: true });
 }
 
 function DataDate({ generatedAt, isStale }: { generatedAt: string; isStale: boolean }) {
@@ -186,6 +303,9 @@ function TrendsStatus({ status, onReload }: { status: 'loading' | 'missing' | 'e
 function Recommendations({
   view,
   window,
+  search,
+  filters,
+  hrefWith,
   data,
   isStale,
   currentById,
@@ -193,11 +313,19 @@ function Recommendations({
   actions,
   suspectsOnly,
   onSuspectsOnlyChange,
-}: Pick<RecommendationsPageProps, 'view' | 'window' | 'currentById' | 'userState' | 'actions'> & {
+  onFiltersChange,
+  onNarrowingClear,
+}: Pick<
+  RecommendationsPageProps,
+  'view' | 'window' | 'search' | 'filters' | 'hrefWith' | 'currentById' | 'userState' | 'actions'
+> & {
   data: TrendsData;
   isStale: boolean;
   suspectsOnly: boolean;
   onSuspectsOnlyChange: (suspectsOnly: boolean) => void;
+  onFiltersChange: (filters: Filters) => void;
+  /** Clears the search and the filters. */
+  onNarrowingClear: () => void;
 }) {
   const { generatedAt, repositories } = data;
   const { profile, saved, dismissed } = userState;
@@ -207,11 +335,41 @@ function Recommendations({
   );
   const unsuspected = useMemo(() => withoutSuspects(all), [all]);
   const suspects = useMemo(() => onlySuspects(all), [all]);
-  const recommendations = suspectsOnly ? suspects : unsuspected;
-  const suspectCount = suspects.length;
+  const matches = useMemo(() => narrowRecommendations(unsuspected, search, filters), [unsuspected, search, filters]);
+  const suspectMatches = useMemo(() => narrowRecommendations(suspects, search, filters), [suspects, search, filters]);
+  const recommendations = suspectsOnly ? suspectMatches : matches;
+  const total = suspectsOnly ? suspects.length : unsuspected.length;
+  const isSearching = search.trim() !== '';
+  const isNarrowed = isSearching || hasFilters(filters);
   const savedIds = useMemo(() => new Set(saved.map(({ id }) => id)), [saved]);
 
+  const countText = () => {
+    // Out of the whole view: a short list must not pass for all there is.
+    const matching = isNarrowed ? `${formatInteger(recommendations.length)} of ` : '';
+    if (suspectsOnly) return `${matching}${formatCount(total, 'Suspect repository', 'Suspect repositories')} shown`;
+    const hidden = suspectMatches.length > 0 ? `, ${formatInteger(suspectMatches.length)} Suspect hidden` : '';
+    return matching + formatCount(total, 'repository', 'repositories') + hidden;
+  };
+
   const emptyState = () => {
+    if (total > 0 || (isNarrowed && suspects.length > 0)) {
+      const criteria = [isSearching && 'search', hasFilters(filters) && 'filters'].filter(Boolean).join(' and ');
+      return (
+        <EmptyState
+          title={suspectsOnly ? 'No Suspect repository matches' : 'No repository matches'}
+          description={
+            !suspectsOnly && suspectMatches.length > 0
+              ? `Only Suspect repositories match your ${criteria}, and they are hidden. Show only Suspect repositories, or change your ${criteria}.`
+              : `Nothing in this view matches your ${criteria}, for this window and day.`
+          }
+          action={
+            <Button appearance="outline" variant="neutral" onClick={onNarrowingClear}>
+              Clear {criteria}
+            </Button>
+          }
+        />
+      );
+    }
     if (suspectsOnly) {
       return (
         <EmptyState
@@ -220,7 +378,7 @@ function Recommendations({
         />
       );
     }
-    if (all.length === 0) return <NoRecommendation view={view} profile={profile} />;
+    if (all.length === 0) return <NoRecommendation view={view} profile={profile} allHref={hrefWith({ view: 'all' })} />;
     return (
       <EmptyState
         title="Only Suspect repositories in this window"
@@ -235,15 +393,12 @@ function Recommendations({
         <div>
           {(suspectsOnly || all.length > 0) && (
             <Text role="status" variant="caption" color="secondary">
-              {suspectsOnly
-                ? `${formatCount(suspectCount, 'Suspect repository', 'Suspect repositories')} shown`
-                : formatCount(unsuspected.length, 'repository', 'repositories') +
-                  (suspectCount > 0 ? `, ${formatInteger(suspectCount)} Suspect hidden` : '')}
+              {countText()}
             </Text>
           )}
           <DataDate generatedAt={generatedAt} isStale={isStale} />
         </div>
-        {(suspectsOnly || suspectCount > 0) && (
+        {(suspectsOnly || suspects.length > 0) && (
           <Button
             appearance="outline"
             variant="neutral"
@@ -265,14 +420,17 @@ function Recommendations({
           items={recommendations}
           getRepository={({ repository }) => repository}
         >
-          {({ repository, trend }, index) => {
+          {({ repository, trend, rank }) => {
             const current = currentById?.get(repository.id);
             // Saved or dismissed from a past day, a repository keeps its latest known details.
             const target = current ?? repository;
+            const isSuspect = [repository, target].some(({ flag }) => flag?.level === 'suspect');
             return (
               <RepositoryCard
                 repository={repository}
-                recommendation={{ rank: index + 1, trend, windowLabel: WINDOW_LABELS[window] }}
+                recommendation={{ rank, trend, windowLabel: WINDOW_LABELS[window] }}
+                filtering={{ filters, onChange: onFiltersChange }}
+                headerAction={!isSuspect && <ShareButton repository={target} actions={actions} />}
               >
                 <SaveButton repository={target} actions={actions} isSaved={savedIds.has(repository.id)} />
                 <RemovalButton iconLeft="eye-off" label="Dismiss" repository={target} onRemove={actions.dismiss} />
@@ -286,7 +444,7 @@ function Recommendations({
   );
 }
 
-function NoRecommendation({ view, profile }: { view: View; profile: UserState['profile'] }) {
+function NoRecommendation({ view, profile, allHref }: { view: View; profile: UserState['profile']; allHref: string }) {
   if (view === 'all') {
     return (
       <EmptyState
@@ -311,7 +469,7 @@ function NoRecommendation({ view, profile }: { view: View; profile: UserState['p
       description="No trending repository matches your tastes. Try another window, see all of them, or add tastes."
       action={
         <div className={styles.emptyActions}>
-          <Button as="a" href={routeHref('all')}>
+          <Button as="a" href={allHref}>
             See all
           </Button>
           <Button as="a" href={routeHref('settings')} appearance="outline" variant="neutral">

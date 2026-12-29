@@ -29,8 +29,8 @@ const isNewer = (data: TrendsData, current: TrendsData) =>
 
 export type UseTrendsDataResult = {
   trends: TrendsDataState;
-  /** Days whose ranking is published, most recent first; empty without history. */
-  days: readonly string[];
+  /** Days whose ranking is published, most recent first; empty without history, null until it is known. */
+  days: readonly string[] | null;
   /** Starts over, for when there is nothing on screen. */
   reload: () => void;
   /** Looks for newer data and days, and leaves what is on screen until there is some. */
@@ -40,14 +40,14 @@ export type UseTrendsDataResult = {
 
 export function useTrendsData(): UseTrendsDataResult {
   const [trends, setTrends] = useState<TrendsDataState>({ status: 'loading' });
-  const [days, setDays] = useState<readonly string[]>([]);
+  const [days, setDays] = useState<readonly string[] | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const loadedAt = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     loadedAt.current = Date.now();
     // On its own: the history may neither delay nor break the latest data.
-    const daysLoaded = fetchDays(signal).then((loaded) => loaded && setDays(loaded));
+    const daysLoaded = fetchDays(signal).then((loaded) => setDays((current) => loaded ?? current ?? []));
     const fetched = await fetchLatest(signal);
     const next = fetched.status === 'ready' ? toReady(fetched.data) : fetched;
     // Neither a failure nor an outdated cache may take away what is on screen.
