@@ -2,13 +2,17 @@ name: Collect
 
 on:
   schedule:
-    # After 09:00 UTC, when the last day of GitHub counts as complete. GitHub can delay or drop scheduled runs: the
-    # later slots collect only if none completed before (see the guard step).
-    - cron: '17 9 * * *'
-    - cron: '47 10 * * *'
+    # Fallback slots. The external scheduler is the main trigger: it calls workflow_dispatch with only_if_needed. GitHub
+    # can delay or drop scheduled runs, so these slots collect only when the day's data is still missing (see the guard
+    # step). Any trigger before 09:00 UTC sees yesterday's data as current and skips when it exists.
     - cron: '47 12 * * *'
     - cron: '47 15 * * *'
   workflow_dispatch:
+    inputs:
+      only_if_needed:
+        description: "Skip the collection when the day's data already exists (set by the external scheduler)"
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -47,8 +51,9 @@ jobs:
         id: guard
         env:
           EVENT_NAME: ${{ github.event_name }}
+          ONLY_IF_NEEDED: ${{ inputs.only_if_needed }}
         run: |
-          if [ "$EVENT_NAME" = schedule ] &&
+          if { [ "$EVENT_NAME" = schedule ] || [ "$ONLY_IF_NEEDED" = true ]; } &&
             jq -e -f apps/collector/src/is-collected.jq "$DATA_DIR/trends.json" > /dev/null 2>&1; then
             echo "Today's data was already collected after 09:00 UTC: skipping the collection."
             echo "collect=false" >> "$GITHUB_OUTPUT"
