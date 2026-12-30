@@ -24,8 +24,10 @@ function toReady(data: TrendsData): TrendsDataState {
   return { status: 'ready', data, isStale: Date.now() - Date.parse(data.generatedAt) > STALE_AFTER_MS };
 }
 
+/** The complete data keeps the date of the partial one that it replaces. */
 const isNewer = (data: TrendsData, current: TrendsData) =>
-  Date.parse(data.generatedAt) > Date.parse(current.generatedAt);
+  Date.parse(data.generatedAt) > Date.parse(current.generatedAt) ||
+  (data.generatedAt === current.generatedAt && !data.isPartial && current.isPartial === true);
 
 export type UseTrendsDataResult = {
   trends: TrendsDataState;

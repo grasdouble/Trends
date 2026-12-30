@@ -13,8 +13,9 @@ export type PastDay = {
 /**
  * Loads a past day once it is picked, and again when newer latest data comes in, as flags may have changed.
  * @param day `null` for the latest data
+ * @param latestVersion changes with the latest data
  */
-export function usePastDay(day: string | null, latestGeneratedAt: string | undefined): PastDay | null {
+export function usePastDay(day: string | null, latestVersion: string | undefined): PastDay | null {
   const [loaded, setLoaded] = useState<{ day: string; ranking: FetchedTrends } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -31,7 +32,7 @@ export function usePastDay(day: string | null, latestGeneratedAt: string | undef
       );
     });
     return () => controller.abort();
-  }, [day, latestGeneratedAt, attempt]);
+  }, [day, latestVersion, attempt]);
 
   const retry = useCallback(() => {
     setLoaded(null);

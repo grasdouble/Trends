@@ -3,7 +3,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type {
-  CollectedRepository,
   EmergingRepository,
   Filters,
   Recommendation,
@@ -24,6 +23,7 @@ import {
   withoutSuspects,
 } from '@grasdouble/trends_core';
 
+import type { CurrentRepository } from '../data/current-repositories.ts';
 import type { PastDay } from '../data/usePastDay.ts';
 import type { TrendsDataState } from '../data/useTrendsData.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
@@ -70,7 +70,7 @@ export type RecommendationsPageProps = {
   /** The latest data. */
   trends: TrendsDataState;
   /** Repositories of the latest data; undefined until it is loaded. */
-  currentById: ReadonlyMap<number, CollectedRepository> | undefined;
+  currentById: ReadonlyMap<number, CurrentRepository> | undefined;
   /** Most recent first; empty without history. */
   pastDays: readonly string[];
   /** The past day on display; `null` for the latest. */
@@ -152,6 +152,7 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
   const viewProps = {
     day: pastDay?.day ?? null,
     isStale: !pastDay && trends.status === 'ready' && trends.isStale,
+    isPartial: !pastDay && trends.status === 'ready' && trends.data.isPartial === true,
     search,
     filters,
     currentById: props.currentById,
@@ -441,13 +442,13 @@ function EmergingRepositories({
   emerging: readonly EmergingRepository[] | undefined;
   action: ReactNode;
 }) {
-  const { generatedAt, isStale, userState } = viewProps;
+  const { generatedAt, isStale, isPartial, userState } = viewProps;
   const { profile, dismissed } = userState;
   const items = useMemo(() => selectEmerging(emerging ?? [], { profile, dismissed }), [emerging, profile, dismissed]);
   if (!emerging) {
     return (
       <>
-        <Summary generatedAt={generatedAt} isStale={isStale}>
+        <Summary generatedAt={generatedAt} isStale={isStale} isPartial={isPartial}>
           {action}
         </Summary>
         <EmptyState

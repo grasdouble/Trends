@@ -9,11 +9,11 @@ import { addFilter, hasFilters, hasTastes, removeFilter } from '@grasdouble/tren
 import type { RefreshOutcome } from './data/useTrendsData.ts';
 import type { ProfileFilterHandler } from './pages/filter-profile-actions.ts';
 import type { TrendingChange } from './pages/RecommendationsPage.tsx';
-import type { CurrentRepository } from './repository-page/find-repository.ts';
 import type { RepositoryLocation, Route, TrendingQuery, View } from './routing.ts';
 import type { ListLayout } from './storage/storage.ts';
 import type { ToastMessage } from './ui/Toast.tsx';
 import styles from './App.module.css';
+import { indexRepositories } from './data/current-repositories.ts';
 import { usePastDay } from './data/usePastDay.ts';
 import { useTrendsData } from './data/useTrendsData.ts';
 import { HowItWorksPage } from './how-it-works/HowItWorksPage.tsx';
@@ -85,31 +85,31 @@ export function App() {
   const view = viewOf(route) ?? defaultView;
   const mainRef = usePageChange(page, howItWorks ? 'How it works' : openedRepository?.fullName);
   const latest = trends.status === 'ready' ? trends.data : undefined;
-  const currentById = useMemo(() => {
-    if (!latest) return undefined;
-    const byId = new Map<number, CurrentRepository>(latest.emerging?.map((repository) => [repository.id, repository]));
-    for (const repository of latest.repositories) {
-      const emerging = byId.get(repository.id)?.emerging;
-      byId.set(repository.id, emerging ? { ...repository, emerging } : repository);
-    }
-    return byId;
-  }, [latest]);
+  const latestVersion = latest && `${latest.generatedAt} ${latest.isPartial ? 'partial' : 'complete'}`;
+  // Only complete ones are published as days.
+  const lastCompleteDay = usePastDay(latest?.isPartial ? (days?.[0] ?? null) : null, latestVersion);
+  const lastComplete = lastCompleteDay?.ranking.status === 'ready' ? lastCompleteDay.ranking.data : undefined;
+  const currentById = useMemo(() => latest && indexRepositories(latest, lastComplete), [latest, lastComplete]);
   const currentRepositories = useMemo(() => currentById && [...currentById.values()], [currentById]);
+  /** Whether a repository that is not among the current ones really left the data. */
+  const canTellMissing = latest !== undefined && (!latest.isPartial || lastComplete !== undefined);
 
   const latestGeneratedAt = latest?.generatedAt;
   const latestDay = latestGeneratedAt?.slice(0, 10);
   const pastDays = useMemo(() => (latestDay && days ? days.filter((day) => day < latestDay) : []), [days, latestDay]);
   // A link can hold any day, and a refresh can take the one on display out of the list.
   const isDayPublished = query.day !== null && pastDays.includes(query.day);
-  const pastDay = usePastDay(isDayPublished ? query.day : null, latestGeneratedAt);
+  const pastDay = usePastDay(isDayPublished ? query.day : null, latestVersion);
   const isDayPending = query.day !== null && (latestDay === undefined || days === null);
   const unavailableDay = isDayPending || isDayPublished || query.day === latestDay ? null : query.day;
 
   const displayedStatus = pastDay ? pastDay.ranking.status : trends.status;
   // Most recent first: the one before the day on display. Only downloaded once that day is there.
   const previousDate = pastDays[isDayPublished && query.day !== null ? pastDays.indexOf(query.day) + 1 : 0];
-  const canCompare = page === 'home' && view !== 'emerging' && !isDayPending && displayedStatus === 'ready';
-  const previousDay = usePastDay(canCompare ? (previousDate ?? null) : null, latestGeneratedAt);
+  // The ranks of a partial list say nothing.
+  const isRanked = pastDay !== null || !latest?.isPartial;
+  const canCompare = page === 'home' && view !== 'emerging' && !isDayPending && displayedStatus === 'ready' && isRanked;
+  const previousDay = usePastDay(canCompare ? (previousDate ?? null) : null, latestVersion);
 
   const { defaultWindow } = userState.profile;
   const { trendingLink, lastRanking, changeLastFilters } = useTrendingLink(
@@ -163,7 +163,7 @@ export function App() {
 
   const openedDay = openedRepository?.day ?? null;
   const isOpenedDayPublished = openedDay !== null && pastDays.includes(openedDay);
-  const otherDay = usePastDay(isOpenedDayPublished && openedDay !== pastDay?.day ? openedDay : null, latestGeneratedAt);
+  const otherDay = usePastDay(isOpenedDayPublished && openedDay !== pastDay?.day ? openedDay : null, latestVersion);
   const openedPastDay = isOpenedDayPublished ? (otherDay ?? pastDay) : null;
 
   const neighborRef = useRef<HTMLElement>(null);
@@ -253,6 +253,7 @@ export function App() {
           <SavedPage
             saved={userState.saved}
             currentById={currentById}
+            canTellMissing={canTellMissing}
             collectedAt={latestGeneratedAt}
             layout={layout}
             onLayoutChange={changeLayout}
@@ -263,6 +264,7 @@ export function App() {
           <DismissedPage
             dismissed={userState.dismissed}
             currentById={currentById}
+            canTellMissing={canTellMissing}
             collectedAt={latestGeneratedAt}
             layout={layout}
             onLayoutChange={changeLayout}
@@ -281,6 +283,9 @@ export function App() {
             trends,
             currentById,
             currentRepositories,
+            canTellMissing,
+            isLastCompleteLoading:
+              lastCompleteDay?.ranking.status === 'loading' || (latest?.isPartial === true && days === null),
             pastDay: openedPastDay,
             isDayPending: openedDay !== null && days === null,
             userState,

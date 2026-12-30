@@ -5,10 +5,12 @@ import type { CollectedRepository, Filters, Ranked, UserState } from '@grasdoubl
 import { Alert, Button, Text } from '@grasdouble/lufa_design-system';
 import { hasFilters, narrowView, onlySuspects, withoutSuspects } from '@grasdouble/trends_core';
 
+import type { CurrentRepository } from '../data/current-repositories.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { RepositoryCardProps } from '../repositories/RepositoryCard.tsx';
 import type { ListLayout } from '../storage/storage.ts';
 import type { EmptyStateProps } from '../ui/EmptyState.tsx';
+import { starsDay } from '../data/current-repositories.ts';
 import { formatCount, formatDateTime, formatInteger } from '../format.ts';
 import { RemovalButton, SaveButton, ShareButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
@@ -25,10 +27,12 @@ export type RankedViewProps<T extends { repository: CollectedRepository }> = {
   /** The past day on display; null for the latest. */
   day: string | null;
   isStale: boolean;
+  /** More repositories are on their way. */
+  isPartial: boolean;
   search: string;
   filters: Filters;
   /** Repositories of the latest data; undefined until it is loaded. */
-  currentById: ReadonlyMap<number, CollectedRepository> | undefined;
+  currentById: ReadonlyMap<number, CurrentRepository> | undefined;
   layout: ListLayout;
   userState: UserState;
   actions: RepositoryActions;
@@ -61,6 +65,7 @@ export function RankedView<T extends { repository: CollectedRepository }>({
   generatedAt,
   day,
   isStale,
+  isPartial,
   search,
   filters,
   currentById,
@@ -120,7 +125,12 @@ export function RankedView<T extends { repository: CollectedRepository }>({
 
   return (
     <>
-      <Summary status={(suspectsOnly || items.length > 0) && countText()} generatedAt={generatedAt} isStale={isStale}>
+      <Summary
+        status={(suspectsOnly || items.length > 0) && countText()}
+        generatedAt={generatedAt}
+        isStale={isStale}
+        isPartial={isPartial}
+      >
         {(suspectsOnly || suspects.length > 0) && (
           <Button
             appearance="outline"
@@ -151,8 +161,7 @@ export function RankedView<T extends { repository: CollectedRepository }>({
             const target = current ?? repository;
             const isSuspect = [repository, target].some(({ flag }) => flag?.level === 'suspect');
             const isSaved = savedIds.has(repository.id);
-            // The stars of a repository that left the data are those of the day on display.
-            const savedOn = current ? undefined : generatedAt.slice(0, 10);
+            const savedOn = starsDay(current, generatedAt);
             return (
               <SwipeableRepository
                 layout={layout}
@@ -188,11 +197,12 @@ export type SummaryProps = {
   /** Date-time of the data on display. */
   generatedAt: string;
   isStale: boolean;
+  isPartial: boolean;
   /** Buttons. */
   children: ReactNode;
 };
 
-export function Summary({ status, generatedAt, isStale, children }: SummaryProps) {
+export function Summary({ status, generatedAt, isStale, isPartial, children }: SummaryProps) {
   const date = <time dateTime={generatedAt}>{formatDateTime(new Date(generatedAt))}</time>;
   return (
     <div className={styles.summary}>
@@ -207,6 +217,7 @@ export function Summary({ status, generatedAt, isStale, children }: SummaryProps
         ) : (
           <Text variant="caption" color="secondary">
             Collected on {date}
+            {isPartial && '. This list is not complete yet.'}
           </Text>
         )}
       </div>

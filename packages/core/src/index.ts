@@ -52,7 +52,15 @@ export {
   type TrendMeasure,
 } from './scoring.ts';
 export { isWebUrl } from './website.ts';
-export { buildTrendsData, POOL_LIMIT, type MeasuredRepository } from './trends-data.ts';
+export { buildTrendsData, capTrendsData, type MeasuredRepository } from './trends-data.ts';
+export {
+  POOL_LIMIT,
+  PUBLISHED_LIMITS,
+  SWEEP_LIMIT,
+  SWEEP_RECENT_PUSH_DAYS,
+  SWEEP_TIERS,
+  type SweepTier,
+} from './collection.ts';
 export {
   addCriterion,
   DEFAULT_PROFILE,

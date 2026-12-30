@@ -26,6 +26,7 @@ let published: TrendingRepository[];
 /** Holds back the response of `trends.json`. */
 let dataGate: Promise<void>;
 let generatedAt: string;
+let isPartial: true | undefined;
 /** Responses of the files under `data/days/`; the others do not exist. */
 let history: Record<string, () => Response>;
 let requests: string[];
@@ -37,6 +38,7 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());
   dataGate = Promise.resolve();
   generatedAt = '2026-12-27T03:00:00.000Z';
+  isPartial = undefined;
   requests = [];
   history = {};
   vi.stubGlobal('fetch', async (url: string) => {
@@ -44,7 +46,7 @@ beforeEach(() => {
     const dayFile = url.split('data/days/')[1];
     if (dayFile) return history[dayFile]?.() ?? new Response('', { status: 404 });
     await dataGate;
-    return Response.json({ generatedAt, repositories: published });
+    return Response.json({ generatedAt, isPartial, repositories: published });
   });
   localStorage.clear();
   userStateStore.replace(createUserState());
@@ -413,5 +415,71 @@ describe('past days', () => {
     await open('#/all');
     expect(select()).toBeNull();
     expect(names()).toEqual(['owner/latest', 'owner/both']);
+  });
+});
+
+describe('partial data', () => {
+  const LAST = '2026-12-26';
+  const NOTE = 'No longer in the collected data';
+  const card = () => document.querySelector('article')?.textContent;
+  const rankMarks = () => document.querySelectorAll('article h2 [title*="Dec"]').length;
+  const complete = (...repositories: TrendingRepository[]) =>
+    Response.json({ generatedAt: `${LAST}T09:17:00.000Z`, repositories });
+
+  afterEach(() => void vi.useRealTimers());
+  beforeEach(() => {
+    // Not old enough to be stale.
+    vi.useFakeTimers({ now: Date.parse('2026-12-27T10:00:00Z'), toFake: ['Date'] });
+    isPartial = true;
+    published = [repository(1, 'usual')];
+    history['index.json'] = () => Response.json({ days: [LAST] });
+    history[`${LAST}.json`] = () => complete(repository(1, 'usual'), { ...repository(2, 'swept'), stars: 1_500 });
+  });
+
+  it('only lists what it holds, without rank changes, until the complete data of the same time replaces it', async () => {
+    await open('#/all');
+    expect(names()).toEqual(['owner/usual']);
+    expect(rankMarks()).toBe(0);
+    expect(document.body.textContent).toContain('This list is not complete yet');
+
+    isPartial = undefined;
+    published = [repository(1, 'usual'), repository(2, 'swept')];
+    await click('Refresh');
+    expect(names()).toEqual(['owner/usual', 'owner/swept']);
+    expect(rankMarks()).toBe(2);
+    expect(document.body.textContent).not.toContain('This list is not complete yet');
+
+    // An outdated cache.
+    isPartial = true;
+    published = [repository(1, 'usual')];
+    await click('Refresh');
+    expect(names()).toEqual(['owner/usual', 'owner/swept']);
+  });
+
+  it.each([
+    ['saved', saveRepository],
+    ['dismissed', dismissRepository],
+  ])('keeps the last complete figures of a %s repository that it lacks', async (route, keep) => {
+    userStateStore.update((state) => keep(state, repository(2, 'swept')));
+    let release!: (response: Response) => void;
+    history[`${LAST}.json`] = () => new Promise<Response>((resolve) => (release = resolve)) as unknown as Response;
+    await open(`#/${route}`);
+    // Nothing tells yet that it left.
+    expect(card()).not.toContain(NOTE);
+    await settle(() => release(complete(repository(2, 'swept'))));
+    expect(card()).toContain('Total stars');
+    expect(card()).not.toContain(NOTE);
+  });
+
+  it('tells that a repository left when the last complete data lacks it too, and nothing without that data', async () => {
+    userStateStore.update((state) => saveRepository(state, repository(3, 'gone')));
+    await open('#/saved');
+    expect(card()).toContain(NOTE);
+    unmount();
+
+    history[`${LAST}.json`] = () => new Response('', { status: 503 });
+    await open('#/saved');
+    expect(card()).toContain('owner/gone');
+    expect(card()).not.toContain(NOTE);
   });
 });

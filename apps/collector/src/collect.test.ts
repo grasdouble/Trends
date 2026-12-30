@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Collected } from './collect.ts';
+import type { FakeSearch } from './fake-search.ts';
+import type { StarSnapshot } from './movers.ts';
 import type { PoolEntry } from './pool.ts';
-import { collect } from './collect.ts';
+import { collectCandidates, completeCollection } from './collect.ts';
+import { answerSearch } from './fake-search.ts';
 import { GitHubClient } from './github-client.ts';
 import { selectPool } from './pool.ts';
 
@@ -15,6 +19,8 @@ const lastWeek = {
 type FakeRepository = {
   archived?: boolean;
   missing?: boolean;
+  /** Left out of the searches. */
+  unlisted?: boolean;
   createdAt?: string;
   stars?: number;
   /** Without activity; the owner is an organization unless its account has a creation date. */
@@ -22,17 +28,38 @@ type FakeRepository = {
   history?: () => Response;
 };
 
-/** GitHub API where every search returns all the given repositories. */
-function fakeGitHub(repositories: Record<number, FakeRepository>) {
+type FakeSweep = {
+  repositories: FakeSearch;
+  /** Takes the place of the answer from this query on. */
+  failure?: { from: number; response: () => Response };
+};
+
+/** GitHub API where every search returns all the given repositories, except the unlisted ones and those of the sweep. */
+function fakeGitHub(repositories: Record<number, FakeRepository>, sweep: FakeSweep = { repositories: [] }) {
+  const sweptIds = new Set(sweep.repositories.map(({ id }) => id));
+  let sweepQueries = 0;
   const historyRequests: number[] = [];
   const respond = (url: URL, init?: RequestInit): Response => {
     if (url.pathname === '/search/repositories') {
-      return Response.json({ items: Object.keys(repositories).map((id) => ({ id: Number(id), node_id: id })) });
+      return Response.json({
+        items: Object.keys(repositories)
+          .filter((id) => !sweptIds.has(Number(id)) && !repositories[Number(id)]?.unlisted)
+          .map((id) => ({ id: Number(id), node_id: id })),
+      });
     }
     if (url.pathname === '/graphql') {
-      const { variables } = JSON.parse(init?.body as string) as { variables: { ids: string[] } };
+      const { variables } = JSON.parse(init?.body as string) as {
+        variables: { ids: string[] } | { query: string; after: string | null };
+      };
+      if ('query' in variables) {
+        const { failure } = sweep;
+        return failure && ++sweepQueries >= failure.from
+          ? failure.response()
+          : answerSearch(sweep.repositories, variables);
+      }
       const errors: object[] = [];
-      const nodes = variables.ids.map((id, index) => {
+      const nodes = variables.ids.map((nodeId, index) => {
+        const id = nodeId.replace('R_', '');
         const repository = repositories[Number(id)];
         if (!repository || repository.missing) {
           errors.push({ type: 'NOT_FOUND', path: ['nodes', index], message: 'Could not resolve' });
@@ -69,6 +96,8 @@ function fakeGitHub(repositories: Record<number, FakeRepository>) {
   };
   const github = new GitHubClient({
     token: 'token',
+    // Too close to wait for the hourly budget.
+    deadline: Date.now() + 600_000,
     fetch: (input, init) => Promise.resolve(respond(new URL(input as string), init)),
     sleep: () => Promise.resolve(),
   });
@@ -76,7 +105,7 @@ function fakeGitHub(repositories: Record<number, FakeRepository>) {
 }
 
 const run = (github: GitHubClient, previousPool: PoolEntry[] = [], limit = 900) =>
-  collect({ github, fetchTrendingPage: null, previousPool, limit, now });
+  collectCandidates({ github, fetchTrendingPage: null, previousPool, limit, now });
 const failing = (status: number, headers?: Record<string, string>) => () => new Response('', { status, headers });
 const exhausted = failing(403, {
   'x-ratelimit-remaining': '0',
@@ -217,8 +246,139 @@ describe('collect', () => {
   it('continues without the trending page when it cannot be read', async () => {
     const { github } = fakeGitHub({ 1: {} });
     const fetchTrendingPage = () => Promise.reject(new Error('No repository found'));
-    const { trends } = await collect({ github, fetchTrendingPage, previousPool: [], limit: 900, now });
+    const { trends } = await collectCandidates({ github, fetchTrendingPage, previousPool: [], limit: 900, now });
     expect(trends.repositories).toHaveLength(1);
     expect(warnings).toHaveBeenCalledWith(expect.stringContaining('Trending page skipped'));
+  });
+
+  describe('with the sweep', () => {
+    const createdAt = '2026-12-20T00:00:00Z';
+    const swept = (id: number, stars = 5_000) => ({ id, stars, createdAt });
+    const previousSnapshot: StarSnapshot = { takenAt: '2026-12-27T03:00:00.000Z', stars: [[2, 4_000]] };
+    const startedAt = new Date('2026-12-28T03:10:00Z');
+    const complete = (github: GitHubClient, { trends, pool }: Collected, limit = 10) =>
+      completeCollection({
+        github,
+        // The steps only share files.
+        partial: JSON.parse(JSON.stringify({ trends, pool })) as Collected,
+        sweep: { snapshot: previousSnapshot, limit, budget: 60_000, startedAt },
+      });
+    const runSweep = async (github: GitHubClient, previousPool: PoolEntry[] = [], limit = 10) =>
+      complete(github, await run(github, previousPool), limit);
+    const sweptEntry = (id: number): PoolEntry => ({
+      id,
+      nodeId: `R_${id}`,
+      lastDiscoveredAt: '2026-12-27T03:00:00.000Z',
+      bestScore: 9,
+      fromSweep: true,
+    });
+
+    it('adds the movers to the other candidates, up to their own limit, and takes a snapshot of everything', async () => {
+      const { github, historyRequests } = fakeGitHub(
+        { 1: {}, 2: {}, 3: {}, 4: {} },
+        { repositories: [swept(2), swept(3, 60), swept(4, 3_000)] }
+      );
+      const { trends, pool, snapshot } = await runSweep(github, [], 2);
+      expect(historyRequests).toEqual([1, 2, 4]);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1, 2, 4]);
+      expect(pool.map(({ id, fromSweep }) => [id, fromSweep])).toEqual([
+        [1, undefined],
+        [2, true],
+        [4, true],
+      ]);
+      expect(snapshot).toEqual({
+        takenAt: startedAt.toISOString(),
+        stars: [
+          [2, 5_000],
+          [3, 60],
+          [4, 3_000],
+        ],
+      });
+      // They never take the place of the other candidates the next day.
+      expect(selectPool({ discovered: [], previous: pool, now, limit: 900 }).map(({ id }) => id)).toEqual([1]);
+    });
+
+    it('forgets the movers that turn out to be calm or Suspect, but not those that could not be measured', async () => {
+      const { github } = fakeGitHub(
+        { 1: {}, 2: { history: () => Response.json([]) }, 3: { inactive: {} }, 4: { history: failing(404) } },
+        { repositories: [swept(2), swept(3), swept(4)] }
+      );
+      const { trends, pool } = await runSweep(github, [sweptEntry(4)]);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1, 3]);
+      expect(pool.map(({ id, bestScore }) => [id, bestScore > 0])).toEqual([
+        [1, true],
+        [4, true],
+      ]);
+    });
+
+    it.each([
+      ['errors', () => new Response('', { status: 502 })],
+      ['a secondary limit', () => new Response('secondary rate limit', { status: 403 })],
+      ['an exhausted budget', () => Response.json({ errors: [{ type: 'RATE_LIMITED', message: 'Exhausted' }] })],
+    ])(
+      'publishes the rest when the sweep fails because of %s, and keeps the previous snapshot',
+      async (_, response) => {
+        const { github } = fakeGitHub({ 1: {}, 2: {} }, { repositories: [swept(2)], failure: { from: 1, response } });
+        const { trends, snapshot } = await runSweep(github);
+        expect(trends.repositories.map(({ id }) => id)).toEqual([1]);
+        // It is the collection of the day all the same: the retries must not start over.
+        expect(trends).not.toHaveProperty('isPartial');
+        expect(snapshot).toBeNull();
+        expect(warnings).toHaveBeenCalled();
+      }
+    );
+
+    it('uses what an interrupted sweep found and what the previous ones did, without a snapshot', async () => {
+      const { github } = fakeGitHub(
+        { 1: {}, 2: {}, 3: { unlisted: true } },
+        { repositories: [swept(2)], failure: { from: 2, response: () => new Response('', { status: 502 }) } }
+      );
+      const { trends, snapshot } = await runSweep(github, [sweptEntry(3)]);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1, 2, 3]);
+      expect(snapshot).toBeNull();
+    });
+
+    it('publishes the rest when the budget runs out during the movers', async () => {
+      const { github } = fakeGitHub({ 1: {}, 2: { history: exhausted } }, { repositories: [swept(2)] });
+      const { trends, snapshot } = await runSweep(github);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1]);
+      expect(snapshot).not.toBeNull();
+    });
+
+    it('marks the first step as partial until the second one adds the rest, for the same day', async () => {
+      const { github, historyRequests } = fakeGitHub({ 1: {}, 2: {} }, { repositories: [swept(2)] });
+      const partial = await run(github);
+      expect(partial.trends).toMatchObject({ isPartial: true, repositories: [{ id: 1 }] });
+      const { trends } = await complete(github, partial);
+      expect(trends).not.toHaveProperty('isPartial');
+      expect(trends).toMatchObject({ generatedAt: now.toISOString(), repositories: [{ id: 1 }, { id: 2 }] });
+      expect(historyRequests).toEqual([1, 2]);
+    });
+
+    it('goes on with what the previous sweeps found in the retry of a run that stopped after the first step', async () => {
+      const previous = [sweptEntry(2), { ...sweptEntry(3), bestScore: 0, isEmerging: true }];
+      const { github } = fakeGitHub(
+        { 1: {}, 2: { unlisted: true }, 3: { unlisted: true } },
+        { repositories: [], failure: { from: 1, response: () => new Response('', { status: 502 }) } }
+      );
+      const stopped = await run(github, previous);
+      expect(stopped.pool.filter(({ fromSweep }) => fromSweep)).toEqual(previous);
+      const { trends } = await runSweep(github, JSON.parse(JSON.stringify(stopped.pool)) as PoolEntry[]);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1, 2, 3]);
+    });
+
+    it('completes the collection and keeps the state when the second step breaks', async () => {
+      const { github } = fakeGitHub({ 1: {} });
+      const { trends, pool } = await run(github, [sweptEntry(2)]);
+      const broken = { takenAt: '', stars: 1 } as unknown as StarSnapshot;
+      const completed = await completeCollection({
+        github,
+        partial: { trends, pool },
+        sweep: { snapshot: broken, limit: 10, budget: 60_000, startedAt },
+      });
+      expect(completed.trends).not.toHaveProperty('isPartial');
+      expect(completed.trends.repositories.map(({ id }) => id)).toEqual([1]);
+      expect(completed).toMatchObject({ pool, snapshot: null });
+    });
   });
 });

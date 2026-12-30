@@ -1,6 +1,6 @@
 import { gainOf, TREND_WINDOWS } from '@grasdouble/trends_core';
 
-import type { CurrentRepository } from './find-repository.ts';
+import type { CurrentRepository } from '../data/current-repositories.ts';
 import { formatAcceleration, formatCompact, formatInteger, formatScore, WINDOW_LABELS } from '../format.ts';
 import styles from './RepositoryFigures.module.css';
 import { StarChart } from './StarChart.tsx';

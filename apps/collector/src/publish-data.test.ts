@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EmergingRepository, Flag, TrendingRepository, TrendsData } from '@grasdouble/trends_core';
 
@@ -133,20 +133,37 @@ it('gets the whole history even when the branch was fetched with a depth of 1 be
   expect(await publish()).toEqual(['2026-12-28', '2026-12-27']);
 });
 
-it('writes pool.json only when asked to, from the same commit as trends.json', async () => {
+it('writes the state files only when asked to, from the same commit as trends.json', async () => {
   await collect(['2026-12-28T09:58:02.341Z', repository(1)]);
   git(origin, 'switch', 'data');
   await writeFile(join(origin, 'pool.json'), '[{"id":1}]');
-  git(origin, 'add', 'pool.json');
-  git(origin, 'commit', '--message=pool');
+  await writeFile(join(origin, 'stars.json'), '{"stars":[[1,2]]}');
+  git(origin, 'add', '--all');
+  git(origin, 'commit', '--message=state');
   git(origin, 'switch', 'main');
 
   await publish();
-  expect(existsSync(join(out, 'pool.json'))).toBe(false);
+  expect((await readdir(out)).sort()).toEqual(['days', 'trends.json']);
+  expect((await readdir(join(out, 'days'))).sort()).toEqual(['2026-12-28.json', 'index.json']);
 
-  await publishData({ out, days: 90, cwd: clone, pool: true });
+  await publishData({ out, days: 90, cwd: clone, state: true });
   expect(await readFile(join(out, 'pool.json'), 'utf8')).toBe('[{"id":1}]');
+  expect(await readFile(join(out, 'stars.json'), 'utf8')).toBe('{"stars":[[1,2]]}');
   expect(await read('trends.json')).toEqual(await read('days/2026-12-28.json'));
+});
+
+it('removes a local star snapshot that the data branch does not have', async () => {
+  await collect(['2026-12-28T09:58:02.341Z', repository(1)]);
+  git(origin, 'switch', 'data');
+  await writeFile(join(origin, 'pool.json'), '[]');
+  git(origin, 'add', '--all');
+  git(origin, 'commit', '--message=pool');
+  git(origin, 'switch', 'main');
+  await publish();
+  await writeFile(join(out, 'stars.json'), '{}');
+
+  await publishData({ out, days: 90, cwd: clone, state: true });
+  expect((await readdir(out)).sort()).toEqual(['days', 'pool.json', 'trends.json']);
 });
 
 it('applies the most recently observed flag, or absence of flag, to older days', async () => {
@@ -222,4 +239,61 @@ it.each([
   await collect(['2026-12-28T09:00:00.000Z', repository(1)]);
   expect(await publish()).toEqual(['2026-12-28', '2026-12-26']);
   expect(warning).toHaveBeenCalledOnce();
+});
+
+describe('a partial run', () => {
+  const run = (generatedAt: string, repositories: TrendingRepository[], isPartial = false) =>
+    commitFile(JSON.stringify({ generatedAt, repositories, ...(isPartial && { isPartial }) }));
+
+  beforeEach(() => collect(['2026-12-26T09:17:00.000Z', repository(1), repository(2)]));
+
+  it('is the latest data but not a day, until the complete one replaces it', async () => {
+    await run('2026-12-27T09:17:00.000Z', [repository(1)], true);
+    expect(await publish()).toEqual(['2026-12-26']);
+    expect(await read('trends.json')).toMatchObject({ isPartial: true, generatedAt: '2026-12-27T09:17:00.000Z' });
+
+    await run('2026-12-27T09:17:00.000Z', [repository(1), repository(2)]);
+    expect(await publish()).toEqual(['2026-12-27', '2026-12-26']);
+    expect(await read('trends.json')).not.toHaveProperty('isPartial');
+    expect(await read('trends.json')).toEqual(await read('days/2026-12-27.json'));
+  });
+
+  it('leaves its day out for good when nothing completed it, but its flags count', async () => {
+    await run('2026-12-27T09:17:00.000Z', [repository(1, SUSPECT)], true);
+    await run('2026-12-28T09:17:00.000Z', [repository(2)]);
+    expect(await publish()).toEqual(['2026-12-28', '2026-12-26']);
+    expect(await flagsOf('2026-12-26')).toEqual({ 1: 'suspect', 2: undefined });
+  });
+
+  it('does not take the place of a complete one that covers the same days', async () => {
+    await run('2026-12-27T09:17:00.000Z', [repository(1), repository(2)]);
+    await run('2026-12-27T14:00:00.000Z', [repository(1, CAUTION)], true);
+    expect(await publish()).toEqual(['2026-12-27', '2026-12-26']);
+    expect(await read('trends.json')).toMatchObject({ generatedAt: '2026-12-27T09:17:00.000Z' });
+    expect((await read('trends.json')).repositories.map(({ flag }) => flag?.level)).toEqual(['caution', undefined]);
+  });
+
+  it('is the latest data after a complete one of the same date that lacks its last day', async () => {
+    await run('2026-12-27T03:00:00.000Z', [repository(1), repository(2)]);
+    await run('2026-12-27T09:17:00.000Z', [repository(1)], true);
+    expect(await publish()).toEqual(['2026-12-27', '2026-12-26']);
+    expect(await read('trends.json')).toMatchObject({ isPartial: true });
+    expect((await read('days/2026-12-27.json')).repositories).toHaveLength(2);
+  });
+
+  it('can be the only one', async () => {
+    git(origin, 'branch', '-D', 'data');
+    await collect(['2026-12-27T08:00:00.000Z', repository(1)]);
+    git(origin, 'switch', 'data');
+    git(origin, 'reset', '--hard');
+    await writeFile(
+      join(origin, 'trends.json'),
+      JSON.stringify({ generatedAt: '2026-12-27T09:17:00.000Z', isPartial: true, repositories: [repository(1)] })
+    );
+    git(origin, 'commit', '--all', '--amend', '--message=only');
+    git(origin, 'switch', 'main');
+    expect(await publish()).toEqual([]);
+    expect(await read('days/index.json')).toEqual({ days: [] });
+    expect(await read('trends.json')).toMatchObject({ isPartial: true });
+  });
 });

@@ -40,6 +40,7 @@ let published: TrendingRepository[];
 let emerging: EmergingRepository[] | undefined;
 let past: TrendingRepository[];
 let generatedAt: string;
+let isPartial: true | undefined;
 let failing: boolean;
 let requests: string[];
 let unmount: () => void;
@@ -60,6 +61,7 @@ beforeEach(() => {
   emerging = undefined;
   past = [];
   generatedAt = '2026-12-27T10:00:00.000Z';
+  isPartial = undefined;
   failing = false;
   requests = [];
   vi.stubGlobal('fetch', (url: string) => {
@@ -70,8 +72,9 @@ beforeEach(() => {
     }
     const file = url.split('data/')[1];
     if (file === 'trends.json')
-      return Promise.resolve(Response.json({ generatedAt, repositories: published, emerging }));
-    if (file === 'days/index.json') return Promise.resolve(Response.json({ days: ['2026-12-27', PAST] }));
+      return Promise.resolve(Response.json({ generatedAt, isPartial, repositories: published, emerging }));
+    if (file === 'days/index.json')
+      return Promise.resolve(Response.json({ days: isPartial ? [PAST] : ['2026-12-27', PAST] }));
     if (file === `days/${PAST}.json`)
       return Promise.resolve(Response.json({ generatedAt: `${PAST}T10:00:00.000Z`, repositories: past }));
     return Promise.resolve(new Response('', { status: 404 }));
@@ -403,4 +406,17 @@ describe('actions', () => {
     await click('Share');
     expect(writeText).toHaveBeenLastCalledWith(`${location.origin}/#/repo/owner/r1`);
   });
+});
+
+it('keeps the page of a repository that partial data lacks, with its last complete figures', async () => {
+  isPartial = true;
+  past = [repository(7, { ...DETAILS, stars: 700 })];
+  await open('#/repo/owner/r7');
+  expect(text()).toContain('700 stars in total');
+  expect(text()).not.toContain('No longer in the collected data');
+  expect(page().querySelector('time')?.dateTime).toBe(`${PAST}T10:00:00.000Z`);
+  expect(button('Show README')).toBeDefined();
+  // Its stars are not those of today.
+  await click('Save owner/r7');
+  expect(stored().saved).toMatchObject([{ id: 7, stars: 700, savedOn: PAST }]);
 });

@@ -10,7 +10,11 @@ import {
   GAIN_FLOORS,
   MIN_SCORED_STARS,
   POOL_LIMIT,
+  PUBLISHED_LIMITS,
   SUSPECT_OTHER_SIGNALS,
+  SWEEP_LIMIT,
+  SWEEP_RECENT_PUSH_DAYS,
+  SWEEP_TIERS,
   TREND_WINDOWS,
   USUAL_WEEKS,
   WINDOW_DAYS,
@@ -109,13 +113,54 @@ function Collection() {
   return (
     <>
       <p>
-        GitHub has no list of every rising repository. Once a day, Trends gathers up to {formatInteger(POOL_LIMIT)}{' '}
-        candidates from GitHub search, the GitHub trending page and its previous collections, then reads their public
-        figures.
+        GitHub has no list of every rising repository. Once a day, Trends gathers candidates from two sources, then
+        reads their public figures:
       </p>
+      <ul>
+        <li>
+          Up to {formatInteger(POOL_LIMIT)} repositories of any age, from GitHub search, the GitHub trending page and
+          its previous collections.
+        </li>
+        <li>
+          Up to {formatInteger(SWEEP_LIMIT)} more recent ones. Trends compares the stars of the repositories below with
+          those of the day before, and picks the ones that seem to rise the fastest.
+        </li>
+      </ul>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Created</th>
+            <th scope="col">Last push</th>
+            <th scope="col">Minimum stars</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SWEEP_TIERS.map(({ minAgeDays, maxAgeDays, minStars, lastPush }) => (
+            <tr key={`${minAgeDays} ${lastPush}`}>
+              <th scope="row">
+                {minAgeDays === 0 ? `Up to ${maxAgeDays} days ago` : `${minAgeDays} to ${maxAgeDays} days ago`}
+              </th>
+              <td>
+                {lastPush ? `${lastPush === 'recent' ? 'Within' : 'More than'} ${SWEEP_RECENT_PUSH_DAYS} days` : 'Any'}
+              </td>
+              <td className={styles.number}>{formatInteger(minStars)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p>
         <strong>Some rising repositories can be missed</strong>: one that is not among the candidates is not measured,
         however fast it rises.
+      </p>
+      <p>
+        The first group is published as soon as it is measured, and the second one joins it about two hours later. Until
+        then the list is shorter, no rank change is shown, and the repositories you saved keep the figures of the last
+        complete collection.
+      </p>
+      <p>
+        Trends keeps the best {formatInteger(PUBLISHED_LIMITS.trending)} trending repositories, by their best rank in
+        any window, and the {formatInteger(PUBLISHED_LIMITS.emerging)} Emerging ones with the highest acceleration.
+        Suspect repositories come on top and never take the place of another one.
       </p>
       <p>
         Only complete days count, never the current one. They are the days of GitHub, which follow US Pacific time:
@@ -182,8 +227,8 @@ function Views() {
       <p>Both views rank trending repositories by descending Trend score.</p>
       <ul>
         <li>
-          <strong>All</strong> has every trending repository, minus your excluded languages and topics and the
-          repositories you dismissed.
+          <strong>All</strong> has every trending repository that Trends keeps, minus your excluded languages and topics
+          and the repositories you dismissed.
         </li>
         <li>
           <strong>For you</strong> is the part of All that matches at least one of your preferred languages or topics.

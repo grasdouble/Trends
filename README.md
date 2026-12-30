@@ -25,7 +25,7 @@ The app explains all of this on its **How it works** page, with the thresholds i
 
 Two views show this ranking, always by descending trend score:
 
-- **All**: every trending repository, minus your excluded languages and topics and the repositories you dismissed.
+- **All**: every trending repository of the data, minus your excluded languages and topics and the repositories you dismissed.
 - **For you**: the part of All that matches at least one of your preferred languages or topics.
 
 Trends opens on All. Once you add languages or topics to your tastes, it opens on For you. A third view, [Emerging](#emerging), has its own rule and never opens by itself.
@@ -50,7 +50,26 @@ On a touch screen, you can also swipe a repository of All, For you or Emerging, 
 The address of the page holds the view, the window and the past day if any (Emerging has neither), the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 
 > [!NOTE]
-> GitHub has no list of every rising repository. Each day the collector measures up to 900 candidates found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs, so some risers can be missed.
+> GitHub has no list of every rising repository, so some risers can be missed. See [where the repositories come from](#where-the-repositories-come-from).
+
+## Where the repositories come from
+
+Each day, the collector measures two groups of candidates:
+
+- **Up to 900 repositories of any age**, found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs.
+- **Up to 1,800 more, found by a sweep** of the recent repositories. It reads the star counts of all those listed below, compares them with the previous sweep, and picks the ones that seem to rise the fastest.
+
+| Created            | Last push            | Minimum stars |
+| ------------------ | -------------------- | ------------- |
+| Under 30 days ago  | Any                  | 50            |
+| 30 to 180 days ago | Within 7 days        | 50            |
+| 30 to 180 days ago | More than 7 days ago | 100           |
+
+The sweep only chooses what to measure: the gains and scores always come from GitHub's own daily star history.
+
+The first group is published as soon as it is measured, and the second one joins it about two hours later. Until then the data is partial: the list is shorter, no rank change is shown, and the repositories that are still missing keep the figures of the last complete collection on their page and among the saved and dismissed ones. When the sweep fails, the first group and what the previous sweeps found make the collection of the day.
+
+The app then receives the best 1,000 trending repositories, by their best rank in any window, and the 500 Emerging ones with the highest acceleration. [Suspect](#unusual-activity-compared-to-stars) repositories come on top and never take the place of another one.
 
 ## Repository page
 
@@ -128,7 +147,7 @@ The app reads `apps/web/public/data`, which is not committed. To use the product
 pnpm data
 ```
 
-It fetches the latest `trends.json`, the past days and `pool.json`, so that a local collection starts from the same candidate pool as production. It replaces any data you collected locally. Without network access or without a `data` branch, it fails or publishes nothing, and leaves your local data as it is.
+It fetches the latest `trends.json`, the past days, `pool.json` and `stars.json`, so that a local collection starts from the same candidate pool and the same star counts as production. It replaces any data you collected locally. Without network access or without a `data` branch, it fails or publishes nothing, and leaves your local data as it is.
 
 `pnpm dev` only starts the app and never touches the data.
 
@@ -138,7 +157,7 @@ Past days are optional: without `apps/web/public/data/days`, the app only shows 
 GITHUB_TOKEN=$(gh auth token) node apps/collector/src/main.ts --out apps/web/public/data --limit 50
 ```
 
-Without `--limit`, a run measures up to 900 repositories and uses about as many API requests.
+`--limit` accepts up to 900 repositories and skips the sweep. Without it, a run does both steps of production, which `--step candidates` and `--step sweep` run one at a time: about 2,700 API requests for the star histories and 500 GraphQL ones. It waits whenever the hourly budget of the token is exhausted.
 
 | Command          | Purpose                   |
 | ---------------- | ------------------------- |
@@ -150,13 +169,15 @@ Without `--limit`, a run measures up to 900 repositories and uses about as many 
 
 ## Architecture
 
-| Path                               | Role                                                                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [`packages/core`](packages/core)   | Data contract, scoring, ranking, Emerging rule and filtering. No network, no DOM                                        |
-| [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json` and `pool.json`. Also publishes the `data` branch for the web app |
-| [`apps/web`](apps/web)             | React app, reads `trends.json`                                                                                          |
+| Path                               | Role                                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| [`packages/core`](packages/core)   | Data contract, scoring, ranking, Emerging rule and filtering. No network, no DOM                                                      |
+| [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json`, `pool.json` and `stars.json`. Also publishes the `data` branch for the web app |
+| [`apps/web`](apps/web)             | React app, reads `trends.json`                                                                                                        |
 
-The [Collect](.github/workflows/collect.yml) workflow runs every day, at 09:17 UTC and retries at 10:47, 12:47 and 15:47 UTC, since GitHub can delay or drop scheduled runs. A retry only collects when the day's data is still missing. It stores its results on the `data` branch, then deploys the site. Each deployment derives the daily rankings of the last 90 days from the history of that branch: one file per UTC day, from the last run of that day. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
+The [Collect](.github/workflows/collect.yml) workflow runs every day, at 09:17 UTC and retries at 10:47, 12:47 and 15:47 UTC, since GitHub can delay or drop scheduled runs. A retry only collects when the day's data is still missing, and waits for a collection in progress to end first. A collection takes a little over two hours, mostly waiting: `GITHUB_TOKEN` allows 1,000 requests an hour, and each measured repository takes one. It stops by itself after 150 minutes and publishes what it has.
+
+A collection stores its results on the `data` branch and deploys the site twice: with the usual candidates first, marked as partial (`isPartial`), then with those of the sweep. The first deployment is a separate run of the Deploy workflow, so its failure does not stop the collection. Partial data does not count as the collection of the day: if the run stops there, the next retry collects again. Each deployment derives the daily rankings of the last 90 days from the history of that branch: one file per UTC day, from the last complete run of that day. A day that stayed partial is left out, so ranks are never compared with it. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
 
 To stop reading the GitHub trending page, set `useTrendingPage` to `false` in [`settings.ts`](apps/collector/src/settings.ts).
 

@@ -28,6 +28,14 @@ _Avoid_: Trend score, growth, velocity
 The period over which a rise in stars is measured: 24 hours, 7 days, 14 days or 1 month. A **Repository** can be **Trending** in one **Window** and not in another.
 _Avoid_: Period, range, timeframe
 
+**Candidate**:
+A **Repository** whose stars are measured to tell whether it is **Trending** or **Emerging**. One that is not a candidate is missed, however fast it rises.
+_Avoid_: Prospect, entry
+
+**Sweep**:
+The daily reading of the stars of every recent **Repository** that has enough of them, to find the **Candidates** that seem to rise the fastest. It only chooses what to measure: it never decides that a repository is **Trending** or **Emerging**.
+_Avoid_: Scan, crawl, search
+
 **Trend score**:
 The measure of how fast a **Repository**'s stars rise relative to its size over a **Window**, used to rank **Trending** repositories.
 _Avoid_: Rank, rating, velocity
@@ -41,7 +49,7 @@ A language or topic the **User** picks to narrow **All**, **For you** or **Emerg
 _Avoid_: Preference, taste, exclusion, tag
 
 **Suspect**:
-The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All**, **For you** and **Emerging** unless the **User** asks to see only the **Suspect** ones, and neither its **Trend score** nor its **Acceleration** changes.
+The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All**, **For you** and **Emerging** unless the **User** asks to see only the **Suspect** ones, and neither its **Trend score** nor its **Acceleration** changes. It never takes the place of another repository in the data.
 _Avoid_: Fake, bought, fraudulent, spam
 
 **Caution**:
@@ -69,7 +77,7 @@ A **Repository** the **User** rejects. It is never a **Recommendation** again, n
 _Avoid_: Hidden, ignored, blocked
 
 **All**:
-The view of every **Trending** **Repository**, minus the ones the **Profile** excludes and the **Dismissed** ones. **Suspect** ones are hidden unless the **User** asks to see only them.
+The view of the best **Trending** **Repositories** of the day, minus the ones the **Profile** excludes and the **Dismissed** ones. **Suspect** ones are hidden unless the **User** asks to see only them.
 _Avoid_: Global, explore
 
 **For you**:

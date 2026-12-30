@@ -1,5 +1,6 @@
-import type { CollectedRepository, Repository } from '@grasdouble/trends_core';
+import type { Repository } from '@grasdouble/trends_core';
 
+import type { CurrentRepository } from '../data/current-repositories.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { ListLayout } from '../storage/storage.ts';
 import { LayoutButton } from '../repositories/LayoutButton.tsx';
@@ -13,7 +14,9 @@ import { PageHeader } from './PageHeader.tsx';
 export type DismissedPageProps = {
   dismissed: readonly Repository[];
   /** Undefined until the data is loaded. */
-  currentById: ReadonlyMap<number, CollectedRepository> | undefined;
+  currentById: ReadonlyMap<number, CurrentRepository> | undefined;
+  /** Whether a repository that is not among them really left the data. */
+  canTellMissing: boolean;
   /** Date-time of the current data. */
   collectedAt: string | undefined;
   layout: ListLayout;
@@ -24,6 +27,7 @@ export type DismissedPageProps = {
 export function DismissedPage({
   dismissed,
   currentById,
+  canTellMissing,
   collectedAt,
   layout,
   onLayoutChange,
@@ -50,14 +54,15 @@ export function DismissedPage({
         >
           {(snapshot) => {
             const current = currentById?.get(snapshot.id);
+            const figuresAt = current?.collectedAt ?? collectedAt;
             const repository = current ?? snapshot;
             return (
               <RepositoryCard
                 layout={layout}
                 repository={repository}
-                collectedAt={current && collectedAt}
+                collectedAt={current && figuresAt}
                 website={current?.website}
-                note={currentById && !current && <NotCollectedNote />}
+                note={canTellMissing && !current && <NotCollectedNote />}
               >
                 <RemovalButton iconLeft="plus" label="Restore" repository={repository} onRemove={actions.restore} />
               </RepositoryCard>

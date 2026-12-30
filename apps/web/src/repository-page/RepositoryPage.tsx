@@ -5,9 +5,11 @@ import type { Repository, UserState } from '@grasdouble/trends_core';
 import { Alert, Badge, Button, Cluster, Text } from '@grasdouble/lufa_design-system';
 import { selectSimilar } from '@grasdouble/trends_core';
 
+import type { CurrentRepository } from '../data/current-repositories.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { RepositoryLocation } from '../routing.ts';
-import type { CurrentRepository, FoundRepository } from './find-repository.ts';
+import type { FoundRepository } from './find-repository.ts';
+import { starsDay } from '../data/current-repositories.ts';
 import { formatDateTime, formatDay } from '../format.ts';
 import { Readme } from '../readme/Readme.tsx';
 import { FlagAlert } from '../repositories/FlagReasons.tsx';
@@ -106,6 +108,7 @@ export function RepositoryPage({ location, found, latestDay, onReload, toast, ..
 function Collected({
   repository,
   current,
+  isLeftOut,
   collectedAt,
   day,
   currentRepositories,
@@ -128,13 +131,13 @@ function Collected({
   return (
     <>
       <About repository={{ ...repository, flag: (suspect ?? target).flag }} />
-      {!current && <NotCollectedNote />}
+      {isLeftOut && <NotCollectedNote />}
       <div className={styles.actions}>
         <SaveButton
           repository={target}
           actions={actions}
           isSaved={isIn(saved)}
-          savedOn={current ? undefined : collectedAt.slice(0, 10)}
+          savedOn={starsDay(current, collectedAt)}
         />
         {isIn(dismissed) ? (
           <Button

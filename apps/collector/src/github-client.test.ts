@@ -15,7 +15,8 @@ function setup(...responses: (Response | Error)[]) {
     vi.setSystemTime(Date.now() + ms);
     return Promise.resolve();
   });
-  return { fetch, sleep, github: new GitHubClient({ token: 'token', fetch, sleep }) };
+  const deadline = (nowSeconds + 3600) * 1000;
+  return { fetch, sleep, github: new GitHubClient({ token: 'token', deadline, fetch, sleep }) };
 }
 
 beforeEach(() => void vi.useFakeTimers({ now: nowSeconds * 1000 }));
@@ -40,6 +41,31 @@ describe('GitHubClient', () => {
     const { github, fetch } = setup(new Response('', { status: 403, headers }));
     await expect(github.get('/x')).rejects.toThrow(RateLimitError);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the hourly budget when asked to, but not past the deadline', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const exhausted = (seconds: number) =>
+      new Response('', {
+        status: 403,
+        headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(nowSeconds + seconds) },
+      });
+    const patient = setup(exhausted(3000), ok());
+    await expect(patient.github.get('/x', { waitForReset: true })).resolves.toEqual({ done: true });
+    expect(patient.sleep.mock.calls).toEqual([[3_001_000]]);
+    info.mockRestore();
+
+    vi.setSystemTime(nowSeconds * 1000);
+    const late = setup(exhausted(3600));
+    await expect(late.github.get('/x', { waitForReset: true })).rejects.toThrow(RateLimitError);
+    expect(late.sleep).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing after the deadline', async () => {
+    const { github, fetch } = setup(ok());
+    vi.setSystemTime((nowSeconds + 3600) * 1000);
+    await expect(github.get('/x')).rejects.toThrow(RateLimitError);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('retries server and network errors but not client errors', async () => {

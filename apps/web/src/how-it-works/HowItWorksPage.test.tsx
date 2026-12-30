@@ -10,6 +10,14 @@ import { HowItWorksPage } from './HowItWorksPage.tsx';
 vi.mock('@grasdouble/trends_core', async (importOriginal) => ({
   ...(await importOriginal<typeof Core>()),
   POOL_LIMIT: 1_001,
+  SWEEP_LIMIT: 1_003,
+  SWEEP_RECENT_PUSH_DAYS: 141,
+  SWEEP_TIERS: [
+    { minAgeDays: 0, maxAgeDays: 142, minStars: 1_031 },
+    { minAgeDays: 143, maxAgeDays: 144, minStars: 1_032, lastPush: 'recent' },
+    { minAgeDays: 143, maxAgeDays: 144, minStars: 1_033, lastPush: 'older' },
+  ],
+  PUBLISHED_LIMITS: { trending: 1_004, emerging: 1_005 },
   DAY_CLOSED_AFTER_HOURS: 3,
   MIN_SCORED_STARS: 1_002,
   WINDOW_DAYS: { '24h': 101, '7d': 102, '14d': 103, '30d': 104 },
@@ -33,14 +41,28 @@ it('takes every threshold and the worked example from the core package', () => {
   const root = createRoot(document.body.appendChild(document.createElement('div')));
   act(() => root.render(<HowItWorksPage section={null} toast={null} />));
   const text = (section: string) => document.querySelector(`[data-section="${section}"]`)!.textContent;
+  const rowsOf = (section: string) =>
+    [...document.querySelectorAll(`[data-section="${section}"] tbody tr`)].map((row) =>
+      [...row.children].map((cell) => cell.textContent)
+    );
 
-  expect(text('collection')).toContain('up to 1,001 candidates');
+  for (const expected of [
+    'Up to 1,001 repositories',
+    'Up to 1,003 more',
+    'best 1,004 trending',
+    'the 1,005 Emerging',
+  ]) {
+    expect(text('collection')).toContain(expected);
+  }
+  expect(rowsOf('collection')).toEqual([
+    ['Up to 142 days ago', 'Any', '1,031'],
+    ['143 to 144 days ago', 'Within 141 days', '1,032'],
+    ['143 to 144 days ago', 'More than 141 days', '1,033'],
+  ]);
   expect(text('collection')).toContain('from 03:00 UTC');
   expect(text('trend-score')).toContain('fewer than 1,002 stars');
   expect(text('trend-score')).toContain('÷ √1,002 = 987.6');
-  expect(
-    [...document.querySelectorAll('tbody tr')].map((row) => [...row.children].map((cell) => cell.textContent))
-  ).toEqual([
+  expect(rowsOf('trend-score')).toEqual([
     ['24h', '101', '1,011 stars'],
     ['7 days', '102', '1,012 stars'],
     ['14 days', '103', '1,013 stars'],

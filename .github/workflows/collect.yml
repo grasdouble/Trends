@@ -3,7 +3,7 @@ name: Collect
 on:
   schedule:
     # After 09:00 UTC, when the last day of GitHub counts as complete. GitHub can delay or drop scheduled runs: the
-    # later slots collect only if the first one did not (see the guard step).
+    # later slots collect only if none completed before (see the guard step).
     - cron: '17 9 * * *'
     - cron: '47 10 * * *'
     - cron: '47 12 * * *'
@@ -16,10 +16,14 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A collection takes a little over two hours, and stops by itself after 150 minutes: see COLLECTION_BUDGET_MS.
+    timeout-minutes: 180
     permissions:
+      # To start the deployment of the partial data.
+      actions: write
       contents: write
       packages: read
+    # A slot that starts during a collection waits for it to end, then finds its data in the guard step.
     concurrency:
       group: data
       cancel-in-progress: false
@@ -44,11 +48,8 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          # The last 09:00 UTC boundary: yesterday's when now is before 09:00.
-          if [ "$EVENT_NAME" = schedule ] && jq -e '
-            (((now - 32400) / 86400 | floor) * 86400 + 32400) as $boundary
-            | (.generatedAt | sub("\\.[0-9]+Z$"; "Z") | fromdate) >= $boundary
-          ' "$DATA_DIR/trends.json" > /dev/null 2>&1; then
+          if [ "$EVENT_NAME" = schedule ] &&
+            jq -e -f apps/collector/src/is-collected.jq "$DATA_DIR/trends.json" > /dev/null 2>&1; then
             echo "Today's data was already collected after 09:00 UTC: skipping the collection."
             echo "collect=false" >> "$GITHUB_OUTPUT"
           else
@@ -61,20 +62,36 @@ jobs:
       - name: Install dependencies
         if: steps.guard.outputs.collect == 'true'
         run: pnpm install --frozen-lockfile
-      - name: Collect
+      - name: Collect the usual candidates
         if: steps.guard.outputs.collect == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node apps/collector/src/main.ts --out "$DATA_DIR"
-      - name: Publish to the data branch
+        run: node apps/collector/src/main.ts --out "$DATA_DIR" --step candidates
+      # Today's first data is online two hours before the rest. Its deployment is a run of its own: this job neither
+      # waits for it nor depends on it.
+      - name: Publish the partial data
         if: steps.guard.outputs.collect == 'true'
-        working-directory: ${{ env.DATA_DIR }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add trends.json pool.json
-          git commit --message "data: $(date --utc +%F)"
-          git push origin HEAD:refs/heads/data
+          git -C "$DATA_DIR" add --all
+          git -C "$DATA_DIR" commit --message "data: $(date --utc +%F) (partial)"
+          git -C "$DATA_DIR" push origin HEAD:refs/heads/data
+          gh workflow run deploy.yml --ref main
+      - name: Sweep the recent repositories
+        if: steps.guard.outputs.collect == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node apps/collector/src/main.ts --out "$DATA_DIR" --step sweep
+      - name: Publish the complete data
+        if: steps.guard.outputs.collect == 'true'
+        run: |
+          git -C "$DATA_DIR" add --all
+          git -C "$DATA_DIR" commit --message "data: $(date --utc +%F)"
+          git -C "$DATA_DIR" push origin HEAD:refs/heads/data
 
   deploy:
     needs: collect

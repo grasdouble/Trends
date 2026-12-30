@@ -3,8 +3,10 @@ name: Deploy
 on:
   push:
     branches: [main]
-  # Called by the Collect workflow, whose pushes to `data` cannot trigger this one.
+  # Called by the Collect workflow, whose pushes to `data` cannot trigger this one, with its complete data.
   workflow_call:
+  # Started by the Collect workflow with its partial data, or by hand.
+  workflow_dispatch:
 
 permissions: {}
 

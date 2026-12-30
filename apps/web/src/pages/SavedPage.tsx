@@ -1,6 +1,7 @@
-import type { CollectedRepository, SavedRepository } from '@grasdouble/trends_core';
+import type { SavedRepository } from '@grasdouble/trends_core';
 import { Badge, Text } from '@grasdouble/lufa_design-system';
 
+import type { CurrentRepository } from '../data/current-repositories.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { ListLayout } from '../storage/storage.ts';
 import { LayoutButton } from '../repositories/LayoutButton.tsx';
@@ -16,7 +17,9 @@ import styles from './SavedPage.module.css';
 export type SavedPageProps = {
   saved: readonly SavedRepository[];
   /** Undefined until the data is loaded. */
-  currentById: ReadonlyMap<number, CollectedRepository> | undefined;
+  currentById: ReadonlyMap<number, CurrentRepository> | undefined;
+  /** Whether a repository that is not among them really left the data. */
+  canTellMissing: boolean;
   /** Date-time of the current data. */
   collectedAt: string | undefined;
   layout: ListLayout;
@@ -24,7 +27,15 @@ export type SavedPageProps = {
   actions: RepositoryActions;
 };
 
-export function SavedPage({ saved, currentById, collectedAt, layout, onLayoutChange, actions }: SavedPageProps) {
+export function SavedPage({
+  saved,
+  currentById,
+  canTellMissing,
+  collectedAt,
+  layout,
+  onLayoutChange,
+  actions,
+}: SavedPageProps) {
   return (
     <>
       <PageHeader
@@ -43,15 +54,16 @@ export function SavedPage({ saved, currentById, collectedAt, layout, onLayoutCha
         >
           {(snapshot) => {
             const current = currentById?.get(snapshot.id);
+            const figuresAt = current?.collectedAt ?? collectedAt;
             const change =
-              current && collectedAt !== undefined ? (
-                <StarsSinceSaved saved={snapshot} stars={current.stars} collectedAt={collectedAt} />
+              current && figuresAt !== undefined ? (
+                <StarsSinceSaved saved={snapshot} stars={current.stars} collectedAt={figuresAt} />
               ) : null;
             return (
               <RepositoryCard
                 layout={layout}
                 repository={current ?? snapshot}
-                collectedAt={current && collectedAt}
+                collectedAt={current && figuresAt}
                 website={current?.website}
                 note={
                   current ? (
@@ -63,7 +75,7 @@ export function SavedPage({ saved, currentById, collectedAt, layout, onLayoutCha
                       <Text variant="body-small">{change}</Text>
                     </div>
                   ) : (
-                    currentById && <NotCollectedNote />
+                    canTellMissing && <NotCollectedNote />
                   )
                 }
                 rowNote={change}

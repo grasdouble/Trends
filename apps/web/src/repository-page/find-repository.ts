@@ -1,17 +1,8 @@
-import type {
-  CollectedRepository,
-  Repository,
-  StarAcceleration,
-  TrendingRepository,
-  Trends,
-  UserState,
-} from '@grasdouble/trends_core';
+import type { Repository, TrendingRepository, UserState } from '@grasdouble/trends_core';
 
+import type { CurrentRepository } from '../data/current-repositories.ts';
 import type { PastDay } from '../data/usePastDay.ts';
 import type { TrendsDataState } from '../data/useTrendsData.ts';
-
-/** Repository of the latest data, whichever of its lists it comes from. */
-export type CurrentRepository = CollectedRepository & { trends?: Trends; emerging?: StarAcceleration };
 
 export type FoundRepository =
   | { status: 'loading' }
@@ -22,7 +13,7 @@ export type FoundRepository =
   | {
       status: 'snapshot';
       repository: Repository;
-      /** False when the data could not be loaded: it may hold the repository. */
+      /** False when the data could not be loaded or is partial: it may hold the repository. */
       isLeftOut: boolean;
     }
   | {
@@ -31,6 +22,8 @@ export type FoundRepository =
       repository: CurrentRepository;
       /** The same repository in the latest data. */
       current: CurrentRepository | undefined;
+      /** Whether it left the latest data. */
+      isLeftOut: boolean;
       /** Date-time of the data with these figures. */
       collectedAt: string;
       /** Past day of the figures; null for the latest ones, even if a past day was asked for but is not available. */
@@ -42,6 +35,10 @@ type Sources = {
   /** Undefined until the data is loaded, as `currentRepositories`. */
   currentById: ReadonlyMap<number, CurrentRepository> | undefined;
   currentRepositories: readonly CurrentRepository[] | undefined;
+  /** Whether a repository that is not among them really left the data. */
+  canTellMissing: boolean;
+  /** The latest data is partial, and what completes it is on its way. */
+  isLastCompleteLoading: boolean;
   /** The past day asked for; null when none is, or when it is not published. */
   pastDay: PastDay | null;
   /** A past day is asked for, but the published days are not known yet. */
@@ -52,7 +49,16 @@ type Sources = {
 /** What is known of the repository of a page, from an address that can come from anywhere. */
 export function findRepository(
   fullName: string,
-  { trends, currentById, currentRepositories, pastDay, isDayPending, userState }: Sources
+  {
+    trends,
+    currentById,
+    currentRepositories,
+    canTellMissing,
+    isLastCompleteLoading,
+    pastDay,
+    isDayPending,
+    userState,
+  }: Sources
 ): FoundRepository {
   // GitHub ignores the case of names.
   const key = fullName.toLowerCase();
@@ -65,7 +71,8 @@ export function findRepository(
     const repository: TrendingRepository | undefined = repositories.find(isIt);
     if (repository) {
       const current = currentById?.get(repository.id);
-      return { status: 'collected', repository, current, collectedAt: generatedAt, day: pastDay.day };
+      const isLeftOut = !current && canTellMissing;
+      return { status: 'collected', repository, current, isLeftOut, collectedAt: generatedAt, day: pastDay.day };
     }
   }
 
@@ -73,8 +80,10 @@ export function findRepository(
   // By id too: the repository can have another name since.
   const current = currentRepositories?.find(isIt) ?? (snapshot && currentById?.get(snapshot.id));
   if (current && trends.status === 'ready') {
-    return { status: 'collected', repository: current, current, collectedAt: trends.data.generatedAt, day: null };
+    const collectedAt = current.collectedAt ?? trends.data.generatedAt;
+    return { status: 'collected', repository: current, current, isLeftOut: false, collectedAt, day: null };
   }
-  if (snapshot) return { status: 'snapshot', repository: snapshot, isLeftOut: trends.status === 'ready' };
+  if (isLastCompleteLoading) return { status: 'loading' };
+  if (snapshot) return { status: 'snapshot', repository: snapshot, isLeftOut: canTellMissing };
   return { status: trends.status === 'ready' ? 'unknown' : 'failed' };
 }

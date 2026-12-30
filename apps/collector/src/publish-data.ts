@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { DayIndex, TrendsData } from '@grasdouble/trends_core';
+import { lastCompleteDay } from '@grasdouble/trends_core';
 
 import { errorMessage, warn } from './log.ts';
 
@@ -12,6 +13,8 @@ const NO_MATCHING_REF = 2;
 /** What git itself uses for `--unshallow`, which it refuses in a repository that is already complete. */
 const WHOLE_HISTORY = '--depth=2147483647';
 const DAY_MS = 86_400_000;
+/** What a run needs of the previous ones. `stars.json` is missing until a sweep completes. */
+const STATE_FILES = ['pool.json', 'stars.json'];
 
 export type PublishOptions = {
   /** Directory of the web app data. */
@@ -20,16 +23,16 @@ export type PublishOptions = {
   days: number;
   /** Directory inside the repository. */
   cwd: string;
-  /** Whether to also write the `pool.json` of the `data` branch, which is for local collection only. */
-  pool?: boolean;
+  /** Whether to also write the state files of the `data` branch, which are for local collection only. */
+  state?: boolean;
 };
 
 /**
- * Writes the latest `trends.json` of the `data` branch, one `days/<day>.json` per UTC day and `days/index.json`,
- * and with `pool` the `pool.json` of the latest run.
+ * Writes the latest `trends.json` of the `data` branch, partial or not, one `days/<day>.json` per UTC day with a complete
+ * collection and `days/index.json`, and with `state` the `STATE_FILES` of the latest run.
  * @returns the published days, most recent first, or `null` when there is no `data` branch yet
  */
-export async function publishData({ out, days, cwd, pool = false }: PublishOptions): Promise<string[] | null> {
+export async function publishData({ out, days, cwd, state = false }: PublishOptions): Promise<string[] | null> {
   const git = (...args: string[]) =>
     execFileSync('git', args, {
       cwd,
@@ -44,14 +47,23 @@ export async function publishData({ out, days, cwd, pool = false }: PublishOptio
   const commits = git('rev-list', tip, '--', 'trends.json').split('\n');
   const readTrends = (commit: string) => git('show', `${commit}:trends.json`);
 
-  const rankings = selectDays(readRuns(commits, readTrends), days);
-  applyLatestFlags(rankings);
+  const runs = selectRuns(readRuns(commits, readTrends), days);
+  // Partial runs too: what they observed is as recent as the rest.
+  applyLatestFlags(runs);
+  // A day that stayed partial is left out: the ranks of the next one would be compared with a list that is too short.
+  const rankings = runs.filter(({ isPartial }) => !isPartial);
 
   const daysDirectory = join(out, 'days');
   await rm(daysDirectory, { recursive: true, force: true });
   await mkdir(daysDirectory, { recursive: true });
-  await writeFile(join(out, 'trends.json'), readTrends(tip));
-  if (pool) await writeFile(join(out, 'pool.json'), git('show', `${tip}:pool.json`));
+  await writeFile(join(out, 'trends.json'), JSON.stringify(selectLatest(runs)));
+  if (state) {
+    const available = git('ls-tree', '--name-only', tip).split('\n');
+    for (const file of STATE_FILES) {
+      if (available.includes(file)) await writeFile(join(out, file), git('show', `${tip}:${file}`));
+      else await rm(join(out, file), { force: true });
+    }
+  }
   for (const ranking of rankings) {
     await writeFile(join(daysDirectory, `${dayOf(ranking)}.json`), JSON.stringify(ranking));
   }
@@ -95,26 +107,43 @@ function parseTrends(json: string): TrendsData {
 
 const dayOf = ({ generatedAt }: TrendsData) => generatedAt.slice(0, 10);
 
-/** The last run of each day, most recent day first. Lets go of older runs while reading: the history is unbounded. */
-function selectDays(runs: Iterable<TrendsData>, days: number): TrendsData[] {
-  const byDay = new Map<string, TrendsData>();
+/**
+ * The runs worth reading, most recent first: the last complete one of each day, and the last partial one when no complete
+ * one came after it. Lets go of the others while reading: the history is unbounded.
+ */
+function selectRuns(runs: Iterable<TrendsData>, days: number): TrendsData[] {
+  const byDay = new Map<string, { complete?: TrendsData; partial?: TrendsData }>();
   let latest = '';
+  const isRecent = (day: string) => Date.parse(latest) - Date.parse(day) < days * DAY_MS;
   for (const run of runs) {
     const day = dayOf(run);
     if (day > latest) latest = day;
-    if (Date.parse(latest) - Date.parse(day) >= days * DAY_MS) continue;
-    const other = byDay.get(day);
-    if (!other || run.generatedAt > other.generatedAt) byDay.set(day, run);
+    if (!isRecent(day)) continue;
+    const ofDay = byDay.get(day) ?? {};
+    const kind = run.isPartial ? 'partial' : 'complete';
+    const other = ofDay[kind];
+    if (!other || run.generatedAt > other.generatedAt) byDay.set(day, { ...ofDay, [kind]: run });
   }
-  return [...byDay.values()]
-    .filter((run) => Date.parse(latest) - Date.parse(dayOf(run)) < days * DAY_MS)
+  return [...byDay]
+    .filter(([day]) => isRecent(day))
+    .flatMap(([, { complete, partial }]) => {
+      const isCompleted = complete && partial && complete.generatedAt >= partial.generatedAt;
+      return [complete, isCompleted ? undefined : partial].filter((run) => run !== undefined);
+    })
     .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
 }
 
-/** Gives each repository, on every day, the flag or absence of flag of the most recent day it appears in. */
-function applyLatestFlags(rankings: readonly TrendsData[]) {
+/** The most recent run, or the last complete one when it covers the same days: a partial one would only take away. */
+function selectLatest(runs: readonly TrendsData[]): TrendsData {
+  const latest = runs[0]!;
+  const coveredDay = ({ generatedAt }: TrendsData) => lastCompleteDay(new Date(generatedAt));
+  return runs.find((run) => !run.isPartial && coveredDay(run) === coveredDay(latest)) ?? latest;
+}
+
+/** Gives each repository, in every run, the flag or absence of flag of the most recent one it appears in. */
+function applyLatestFlags(runs: readonly TrendsData[]) {
   const latestFlags = new Map<number, TrendsData['repositories'][number]['flag']>();
-  for (const { repositories, emerging = [] } of rankings) {
+  for (const { repositories, emerging = [] } of runs) {
     for (const repository of [...repositories, ...emerging]) {
       if (!latestFlags.has(repository.id)) latestFlags.set(repository.id, repository.flag);
       const flag = latestFlags.get(repository.id);

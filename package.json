@@ -10,7 +10,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm -r run build",
-    "data": "node apps/collector/src/publish.ts --out apps/web/public/data --pool",
+    "data": "node apps/collector/src/publish.ts --out apps/web/public/data --state",
     "dev": "pnpm --filter @grasdouble/trends_web dev",
     "format": "prettier --write .",
     "lint": "pnpm -r run lint && prettier --check .",

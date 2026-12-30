@@ -8,8 +8,8 @@ import { errorMessage, warn } from './log.ts';
 const CONCURRENCY = 4;
 
 /**
- * Fetches star histories in the given order, one request per repository. Repositories whose request fails are left out;
- * once the budget is exhausted, so are all the remaining ones.
+ * Fetches star histories in the given order, one request per repository, waiting for the next hour whenever the hourly
+ * budget is exhausted. Repositories whose request fails are left out; once time runs out, so are all the remaining ones.
  */
 export async function fetchHistories(
   github: GitHubClient,
@@ -24,7 +24,7 @@ export async function fetchHistories(
       try {
         // By id, so that a rename does not cost a redirect.
         const path = `/repositories/${repository.id}/stargazers/history?per_page=${HISTORY_WEEKS}`;
-        const history = await github.get<StarWeek[]>(path);
+        const history = await github.get<StarWeek[]>(path, { waitForReset: true });
         if (!Array.isArray(history)) throw new Error(`Unexpected response on ${path}`);
         measured.push({ repository, history });
       } catch (error) {

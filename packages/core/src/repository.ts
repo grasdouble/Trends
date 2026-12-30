@@ -86,6 +86,8 @@ export type EmergingRepository = CollectedRepository & { emerging: StarAccelerat
 export type TrendsData = {
   /** ISO 8601 UTC date-time. Its date is the day of the ranking. */
   generatedAt: string;
+  /** Present until the sweep has added its repositories: some are missing, and the others are not ranked with them. */
+  isPartial?: true;
   /** The **Trending** ones, and only them. */
   repositories: TrendingRepository[];
   /**

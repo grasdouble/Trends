@@ -1,13 +1,14 @@
+import { notice } from './log.ts';
 import { USER_AGENT } from './settings.ts';
 
 const API_URL = 'https://api.github.com';
 const MAX_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 30_000;
-/** Longest rate-limit pause worth waiting for: enough for the search and secondary limits, not the hourly one. */
+/** Longest rate-limit pause unless told otherwise: enough for the search and secondary limits, not the hourly one. */
 const MAX_PAUSE_MS = 120_000;
 const DEFAULT_PAUSE_MS = 60_000;
 
-/** The request budget is exhausted: further requests are pointless in this run. */
+/** The request or time budget is exhausted: further requests are pointless in this run. */
 export class RateLimitError extends Error {
   override name = 'RateLimitError';
 }
@@ -19,6 +20,8 @@ export type GraphQLResult<T> = {
 
 type ClientOptions = {
   token: string;
+  /** Unix time in milliseconds after which requests fail without being sent. */
+  deadline?: number;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -27,20 +30,25 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 export class GitHubClient {
   readonly #token: string;
+  readonly #deadline: number;
   readonly #fetch: typeof fetch;
   readonly #sleep: (ms: number) => Promise<void>;
   /** Shared by concurrent requests, so that a rate limit met by one pauses them all. */
   #pausedUntil = 0;
 
-  constructor({ token, fetch = globalThis.fetch, sleep = wait }: ClientOptions) {
+  constructor({ token, deadline = Infinity, fetch = globalThis.fetch, sleep = wait }: ClientOptions) {
     this.#token = token;
+    this.#deadline = deadline;
     this.#fetch = fetch;
     this.#sleep = sleep;
   }
 
-  /** `T` describes the documented response; it is not validated. */
-  async get<T>(path: string): Promise<T> {
-    return (await this.#send(path, { method: 'GET' })) as T;
+  /**
+   * `T` describes the documented response; it is not validated.
+   * @param waitForReset whether to wait for the hourly budget when it is exhausted, unless that exceeds the deadline
+   */
+  async get<T>(path: string, { waitForReset = false } = {}): Promise<T> {
+    return (await this.#send(path, { method: 'GET' }, waitForReset ? Infinity : MAX_PAUSE_MS)) as T;
   }
 
   /** Resolves with partial data and its errors when GitHub answers so. */
@@ -53,10 +61,11 @@ export class GitHubClient {
     return result;
   }
 
-  async #send(path: string, init: RequestInit): Promise<unknown> {
+  async #send(path: string, init: RequestInit, maxPause = MAX_PAUSE_MS): Promise<unknown> {
     for (let attempt = 1; ; attempt++) {
       const pause = this.#pausedUntil - Date.now();
       if (pause > 0) await this.#sleep(pause);
+      if (Date.now() >= this.#deadline) throw new RateLimitError(`Time budget exhausted before ${path}`);
 
       let failure: Error;
       try {
@@ -75,10 +84,14 @@ export class GitHubClient {
         const body = await response.text();
         const delay = rateLimitDelay(response, body);
         if (delay !== null) {
-          if (delay > MAX_PAUSE_MS || attempt === MAX_ATTEMPTS) {
+          const resumeAt = Date.now() + delay;
+          if (delay > maxPause || resumeAt >= this.#deadline || attempt === MAX_ATTEMPTS) {
             throw new RateLimitError(`Rate limit reached on ${path}, retry in ${Math.ceil(delay / 1000)} s`);
           }
-          this.#pausedUntil = Math.max(this.#pausedUntil, Date.now() + delay);
+          if (delay > MAX_PAUSE_MS && this.#pausedUntil < Date.now()) {
+            notice(`Hourly request budget exhausted: waiting ${Math.ceil(delay / 60_000)} min`);
+          }
+          this.#pausedUntil = Math.max(this.#pausedUntil, resumeAt);
           continue;
         }
         failure = new Error(`HTTP ${response.status} on ${path}`);
