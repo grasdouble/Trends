@@ -12,12 +12,14 @@ export type DialogProps = {
   placement: 'center' | 'side';
   /** Must stop rendering the dialog. */
   onClose: () => void;
-  footer: ReactNode;
+  footer?: ReactNode;
+  /** What floats over the dialog: nothing outside of it can be used while it is open. */
+  overlay?: ReactNode;
   children: ReactNode;
 };
 
 /** Modal for as long as it is rendered. To be replaced by https://github.com/grasdouble/Lufa-Design-System/issues/130 */
-export function Dialog({ title, placement, onClose, footer, children }: DialogProps) {
+export function Dialog({ title, placement, onClose, footer, overlay, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -80,8 +82,9 @@ export function Dialog({ title, placement, onClose, footer, children }: DialogPr
         <div className={styles.body} tabIndex={placement === 'side' ? 0 : undefined}>
           {children}
         </div>
-        <footer className={styles.footer}>{footer}</footer>
+        {footer && <footer className={styles.footer}>{footer}</footer>}
       </div>
+      {overlay}
     </dialog>
   );
 }

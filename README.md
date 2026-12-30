@@ -45,12 +45,26 @@ A button switches between cards and a compact list, with one row per repository 
 
 On a touch screen, you can also swipe a repository of All, For you or Emerging, as a card or as a row: to the right to save it, to the left to dismiss it. Its background changes color once you have gone far enough, and a message lets you undo it. Swiping an already saved repository to the right changes nothing. Swipes that start at the edge of the screen are left to your phone.
 
-The README of a repository opens over the list. Close it with its button, Escape or a tap beside it, by swiping it to the right on a touch screen, or by going back in your browser or on your phone: the list is as you left it. Wide code blocks and tables scroll sideways first. The address does not change, and reloading the page closes the README.
-
 The address of the page holds the view, the window and the past day if any (Emerging has neither), the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 
 > [!NOTE]
 > GitHub has no list of every rising repository. Each day the collector measures up to 900 candidates found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs, so some risers can be missed.
+
+## Repository page
+
+Tap the name of a repository to open its page over the list, or the GitHub icon next to it to open it on GitHub. The page shows:
+
+- Its description, all its topics and, if any, the reasons of its [level](#unusual-activity-compared-to-stars).
+- The stars gained on each of the last 30 complete days, with the gain and the trend score of each window. A window where it is not trending has no score. An [Emerging](#emerging) repository also has its acceleration.
+- Its forks, watchers, latest release, license, dates and website, and how many issues and pull requests it ever had, open or closed.
+- Its README, only when you ask for it: GitHub limits how many can be loaded per hour.
+- Up to 5 similar repositories of the current data, last: those that share the most topics, then those in the same language. Suspect repositories, your exclusions and the ones you dismissed are left out.
+
+You can save or dismiss the repository from there. Its Share button shares the address of the page, with the past day it was opened from if any, while the one on a card shares the repository on GitHub.
+
+Close the page with its button, Escape or a tap beside it, or by swiping it to the right on a touch screen: the list is as you left it. Wide code blocks and tables scroll sideways first. Going back in your browser or on your phone closes it too, or returns to the previous repository if you opened a similar one. A link to a page opens it over the default view.
+
+A repository that is no longer in the current data only shows what Trends kept when you saved or dismissed it, with a link to GitHub. Opened from a past day, the page keeps the figures of that day.
 
 ## Emerging
 
@@ -77,10 +91,10 @@ Stars usually come with forks, issues, pull requests and watchers. Trends compar
 - **Few watchers**: fewer than 0.5 per 1,000 stars.
 - **New owner**: a personal account created less than 30 days before the repository.
 
-| Level   | Rule                                                                                               | Effect                                                                                                |
-| ------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Suspect | Few forks and at least two other signals                                                           | Hidden from All, For you and Emerging unless you show only them, README not loaded, website not shown |
-| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                                               |
+| Level   | Rule                                                                                               | Effect                                                                                                    |
+| ------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Suspect | Few forks and at least two other signals                                                           | Hidden from All, For you and Emerging unless you show only them, README and website not shown, not shared |
+| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                                                   |
 
 Neither level changes the trend score nor the acceleration.
 

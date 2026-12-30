@@ -35,6 +35,13 @@ export type Trend = {
 /** Only holds the windows in which the repository is trending. */
 export type Trends = Partial<Record<TrendWindow, Trend>>;
 
+export type Release = {
+  /** Whatever the owner typed. */
+  tag: string;
+  /** `YYYY-MM-DD` */
+  publishedOn?: string;
+};
+
 /** What is only known about a repository of the data, never kept in a snapshot. Absent from older data. */
 export type RepositoryDetails = {
   /** Day of the creation, as `YYYY-MM-DD`. */
@@ -44,6 +51,14 @@ export type RepositoryDetails = {
   /** SPDX identifier, or `Other`; `null` when the repository has none. */
   license?: string | null;
   website?: string;
+  forks?: number;
+  /** Open and closed ones; `null` when issues are disabled. */
+  issues?: number | null;
+  /** Open, closed and merged ones. */
+  pullRequests?: number;
+  watchers?: number;
+  /** `null` when there is none. */
+  latestRelease?: Release | null;
 };
 
 /** Repository of the data, **Trending** or not. */

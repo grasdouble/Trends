@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { RepositoryDetails } from '@grasdouble/trends_core';
 import { isWebUrl } from '@grasdouble/trends_core';
 
-import { formatAge, formatDay } from '../format.ts';
+import { formatAge, formatDay, formatLicense } from '../format.ts';
 import styles from './RepositoryFacts.module.css';
 
 export type RepositoryFactsProps = {
@@ -26,7 +26,7 @@ export function RepositoryFacts({ details, collectedAt, website, fullName }: Rep
   const facts: { key: string; content: ReactNode }[] = [];
   if (createdOn) facts.push({ key: 'created', content: <>Created {age(createdOn)}</> });
   // Null is known to have none, undefined is not known.
-  if (license !== undefined) facts.push({ key: 'license', content: describeLicense(license) });
+  if (license !== undefined) facts.push({ key: 'license', content: formatLicense(license) });
   if (pushedOn) facts.push({ key: 'pushed', content: <>Last push {age(pushedOn)}</> });
   if (website && isWebUrl(website)) {
     facts.push({
@@ -52,10 +52,4 @@ export function RepositoryFacts({ details, collectedAt, website, fullName }: Rep
       ))}
     </ul>
   );
-}
-
-function describeLicense(license: string | null): string {
-  if (license === null) return 'No license';
-  // One that GitHub does not recognize.
-  return license === 'Other' ? 'Other license' : license;
 }

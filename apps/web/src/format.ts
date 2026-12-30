@@ -64,6 +64,13 @@ export function formatAge(day: string, collectedAt: string): string {
   return ageFormat.format(-Math.floor(days / 365), 'year');
 }
 
+/** @param license see `RepositoryDetails` */
+export function formatLicense(license: string | null): string {
+  if (license === null) return 'No license';
+  // One that GitHub does not recognize.
+  return license === 'Other' ? 'Other license' : license;
+}
+
 export function formatCount(count: number, singular: string, plural: string): string {
   return `${formatInteger(count)} ${count === 1 ? singular : plural}`;
 }

@@ -57,6 +57,7 @@ function fakeGitHub(repositories: Record<number, FakeRepository>) {
           issues: { totalCount: repository.inactive ? 0 : 50 },
           pullRequests: { totalCount: repository.inactive ? 0 : 50 },
           watchers: { totalCount: repository.inactive ? 0 : 50 },
+          latestRelease: null,
           owner: repository.inactive?.ownerCreatedAt ? { createdAt: repository.inactive.ownerCreatedAt } : {},
         };
       });

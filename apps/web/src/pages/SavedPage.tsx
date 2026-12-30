@@ -5,7 +5,7 @@ import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { ListLayout } from '../storage/storage.ts';
 import { LayoutButton } from '../repositories/LayoutButton.tsx';
 import { NotCollectedNote } from '../repositories/NotCollectedNote.tsx';
-import { ReadmeButton, RemovalButton } from '../repositories/RepositoryActionButtons.tsx';
+import { RemovalButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
 import { StarsSinceSaved } from '../repositories/StarsSinceSaved.tsx';
@@ -69,7 +69,6 @@ export function SavedPage({ saved, currentById, collectedAt, layout, onLayoutCha
                 rowNote={change}
               >
                 <RemovalButton iconLeft="x" label="Remove" repository={snapshot} onRemove={actions.unsave} />
-                {current && <ReadmeButton repository={current} actions={actions} />}
               </RepositoryCard>
             );
           }}

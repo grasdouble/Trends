@@ -28,6 +28,7 @@ const QUERY = `query ($ids: [ID!]!) {
       issues { totalCount }
       pullRequests { totalCount }
       watchers { totalCount }
+      latestRelease { tagName publishedAt }
       owner { ... on User { createdAt } }
     }
   }
@@ -55,6 +56,8 @@ type RepositoryNode = {
   issues: { totalCount: number };
   pullRequests: { totalCount: number };
   watchers: { totalCount: number };
+  /** Neither a draft nor a pre-release. */
+  latestRelease: { tagName: string; publishedAt: string | null } | null;
   /** Empty for an organization. */
   owner: { createdAt?: string };
 };
@@ -83,16 +86,16 @@ export async function fetchMetadata(github: GitHubClient, entries: readonly Entr
       const missing = indexesOf(errors, 'NOT_FOUND');
       // Their nodes are incomplete, even when present.
       const unread = indexesOf(errors, 'RESOURCE_LIMITS_EXCEEDED');
-      const unknownLicenses = new Set(
-        errors.filter(({ path }) => path?.[2] === 'licenseInfo').map(({ path }) => path?.[1])
-      );
+      // After an error, null does not mean that there is no license nor release.
+      const failedFields = new Set(errors.map(({ path }) => `${path?.[1]} ${path?.[2]}`));
       for (const [index, { id }] of batch.entries()) {
         if (unread.has(index)) continue;
         const node = data?.nodes[index];
         if (node && !node.isPrivate && !node.isArchived) {
-          const { license, ...repository } = toRepository(node);
-          // After an error, null does not mean that there is no license.
-          metadata.repositories.set(id, unknownLicenses.has(index) ? repository : { ...repository, license });
+          const repository = toRepository(node);
+          if (failedFields.has(`${index} licenseInfo`)) delete repository.license;
+          if (failedFields.has(`${index} latestRelease`)) delete repository.latestRelease;
+          metadata.repositories.set(id, repository);
         } else if (node || missing.has(index)) metadata.ineligible.add(id);
       }
 
@@ -116,6 +119,7 @@ function indexesOf(errors: NonNullable<GraphQLResult<unknown>['errors']>, errorT
 }
 
 function toRepository(node: RepositoryNode): MeasuredRepository['repository'] {
+  const { latestRelease } = node;
   const flag = computeFlag({
     stars: node.stargazerCount,
     forks: node.forkCount,
@@ -138,6 +142,14 @@ function toRepository(node: RepositoryNode): MeasuredRepository['repository'] {
     ...(node.pushedAt && { pushedOn: node.pushedAt.slice(0, 10) }),
     license: node.licenseInfo && (spdxId === 'NOASSERTION' ? 'Other' : spdxId),
     ...(website && isWebUrl(website) && { website }),
+    forks: node.forkCount,
+    issues: node.hasIssuesEnabled ? node.issues.totalCount : null,
+    pullRequests: node.pullRequests.totalCount,
+    watchers: node.watchers.totalCount,
+    latestRelease: latestRelease && {
+      tag: latestRelease.tagName,
+      ...(latestRelease.publishedAt && { publishedOn: latestRelease.publishedAt.slice(0, 10) }),
+    },
     ...(flag && { flag }),
   };
 }

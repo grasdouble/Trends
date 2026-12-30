@@ -10,17 +10,19 @@ import type {
   Trend,
   TrendWindow,
 } from '@grasdouble/trends_core';
-import { Badge, Card, Cluster, Icon, Link, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
+import { Badge, Card, Cluster, Icon, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
 import { isLanguageFiltered, isTopicFiltered, toggleLanguage, toggleTopic } from '@grasdouble/trends_core';
 
 import type { ListLayout } from '../storage/storage.ts';
 import { formatAcceleration, formatCompact, formatInteger, formatScore, GAIN_LABELS } from '../format.ts';
 import { FilterBadge } from './FilterBadge.tsx';
 import { FlagDisclosure, FlagMark } from './FlagReasons.tsx';
+import { GitHubLink } from './GitHubLink.tsx';
 import { OwnerAvatar } from './OwnerAvatar.tsx';
 import { RankChangeMark } from './RankChangeMark.tsx';
 import styles from './RepositoryCard.module.css';
 import { RepositoryFacts } from './RepositoryFacts.tsx';
+import { RepositoryLink } from './RepositoryLink.tsx';
 import { StarCurve } from './StarCurve.tsx';
 
 const MAX_VISIBLE_TOPICS = 6;
@@ -44,12 +46,12 @@ export type RepositoryCardProps = {
    * date and not shown.
    */
   collectedAt?: string;
+  /** Past day on display, for the page of the repository. */
+  day?: string | null;
   /** Only for a repository of the current data. Never shown for a Suspect one, whose links must not get into the app. */
   website?: string;
   /** Turns the language and the topics into filters; without it, they are plain text. */
   filtering?: { filters: Filters; onChange: (filters: Filters) => void };
-  /** Button next to the name. */
-  headerAction?: ReactNode;
   /** Extra information about a repository shown outside of the recommendations. */
   note?: ReactNode;
   /** What a closed row says of it; `null` keeps its place among rows that have one. */
@@ -64,14 +66,14 @@ export function RepositoryCard({
   recommendation,
   emerging,
   collectedAt,
+  day,
   website,
   filtering,
-  headerAction,
   note,
   rowNote,
   children,
 }: RepositoryCardProps) {
-  const { fullName, url, description, language, topics, stars, flag, dailyStars } = repository;
+  const { fullName, description, language, topics, stars, flag, dailyStars } = repository;
   const [isOpen, setIsOpen] = useState(false);
   const isRow = layout === 'rows' && !isOpen;
   const hiddenTopics = topics.slice(MAX_VISIBLE_TOPICS);
@@ -98,22 +100,19 @@ export function RepositoryCard({
             </span>
           )}
           <OwnerAvatar fullName={fullName} />
-          {isRow ? (
-            <Link href={url} target="_blank" className={styles.link} aria-label={`${fullName} (opens GitHub)`}>
-              <span className={styles.owner}>{fullName.slice(0, nameStart)}</span>
-              <span className={styles.name}>{fullName.slice(nameStart)}</span>
-            </Link>
-          ) : (
-            <Link href={url} target="_blank" className={styles.link}>
-              {fullName.slice(0, -1)}
-              <span className={styles.nameEnd}>
-                {fullName.slice(-1)}{' '}
-                <Icon name="external-link" size="xs" title="(opens GitHub)" className={styles.linkIcon} />
-              </span>
-            </Link>
-          )}
+          <RepositoryLink fullName={fullName} day={day} className={styles.link} aria-label={fullName}>
+            {isRow ? (
+              <>
+                <span className={styles.owner}>{fullName.slice(0, nameStart)}</span>
+                <span className={styles.name}>{fullName.slice(nameStart)}</span>
+              </>
+            ) : (
+              fullName
+            )}
+          </RepositoryLink>
         </Text>
-        {isRow ? (
+        <GitHubLink repository={repository} className={styles.github} />
+        {isRow && (
           <div className={styles.summary}>
             {flag && <FlagMark flag={flag} />}
             <span className={styles.language}>{language}</span>
@@ -135,8 +134,6 @@ export function RepositoryCard({
             )}
             {rowNote !== undefined && <span className={styles.rowNote}>{rowNote}</span>}
           </div>
-        ) : (
-          headerAction
         )}
         {layout === 'rows' && (
           <button

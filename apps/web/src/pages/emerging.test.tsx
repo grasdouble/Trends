@@ -241,6 +241,5 @@ describe('Emerging', () => {
       (card) => /(Trending|Emerging) now/.exec(card.textContent)?.[0]
     );
     expect(notes).toEqual(['Emerging now', 'Trending now', 'Trending now']);
-    expect(button('README of owner/only')).toBeDefined();
   });
 });

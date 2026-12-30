@@ -124,7 +124,10 @@ describe('compact list', () => {
     showRows();
     await open('#/all');
     const [first, second] = items();
-    expect(first?.querySelector('h2 a')?.getAttribute('href')).toBe('https://github.com/owner/r1');
+    expect(first?.querySelector('h2 a')?.getAttribute('href')).toBe('#/repo/owner/r1');
+    const github = first?.querySelector<HTMLAnchorElement>('a[aria-label="Open owner/r1 on GitHub"]');
+    expect(github?.href).toBe('https://github.com/owner/r1');
+    expect(github?.target).toBe('_blank');
     expect(first?.querySelector('h2')?.textContent).toContain('1+1, up 1 rank since Dec 25');
     expect(first?.textContent).toMatch(/Rust.*Trend score .*999\.0/);
     expect(first?.textContent).toContain('+1,234');
@@ -143,7 +146,7 @@ describe('compact list', () => {
     expect(isExpanded('owner/r2')).toBe('false');
     expect(text()).toContain('About 1');
     expect(document.querySelector('a[aria-label="Website of owner/r1"]')).not.toBeNull();
-    for (const name of ['Share', 'Save', 'Dismiss', 'README of']) expect(button(`${name} owner/r1`)).toBeDefined();
+    for (const name of ['Share', 'Save', 'Dismiss']) expect(button(`${name} owner/r1`)).toBeDefined();
 
     await click('Filter by topic: cli');
     expect(isExpanded('owner/r1')).toBe('true');
@@ -173,7 +176,7 @@ describe('compact list', () => {
     expect(items()).toHaveLength(40);
     await click('Details of owner/r1');
     await click('Dismiss owner/r1');
-    expect(document.activeElement?.getAttribute('href')).toBe('https://github.com/owner/r2');
+    expect(document.activeElement?.getAttribute('href')).toBe('#/repo/owner/r2');
   });
 
   it.each([
@@ -188,7 +191,6 @@ describe('compact list', () => {
 
     await click('Details of owner/r8');
     expect(text()).toContain('No longer in the collected data');
-    expect(button('README of owner/r8')).toBeUndefined();
     expect(document.querySelector('a[aria-label^="Website of"]')).toBeNull();
     await click(`${action} owner/r8`);
     expect(items()).toHaveLength(1);

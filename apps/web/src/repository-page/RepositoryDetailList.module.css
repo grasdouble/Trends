@@ -1,0 +1,34 @@
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--lufa-semantic-ui-spacing-default);
+  margin: 0;
+}
+
+.details dt {
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-caption);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.age {
+  white-space: nowrap;
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-caption);
+}
+
+/* Tall enough for a finger. */
+.website {
+  display: inline-block;
+  padding-block: 0.625rem;
+  margin-block: -0.625rem;
+  color: var(--lufa-semantic-interactive-link-default);
+}
+
+.website:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+}

@@ -1,0 +1,23 @@
+.link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  color: var(--lufa-semantic-ui-text-secondary);
+}
+
+/* On a touch screen, it would stay after the tap. */
+@media (hover: hover) {
+  .link:hover {
+    background: color-mix(in srgb, var(--lufa-semantic-ui-text-secondary) 12%, transparent);
+    color: var(--lufa-semantic-ui-text-primary);
+  }
+}
+
+.link:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: calc(-1 * var(--lufa-component-shared-focus-outline-width));
+}

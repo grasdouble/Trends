@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import type { Filters, TrendWindow } from '@grasdouble/trends_core';
 import { isDay, isTopicFiltered, NO_FILTERS, TREND_WINDOWS } from '@grasdouble/trends_core';
@@ -79,6 +79,33 @@ export function parseHash(hash: string): AppLocation {
   };
 }
 
+/** A repository page, opened over any other. */
+export type RepositoryLocation = {
+  /** `owner/name` */
+  fullName: string;
+  /** Past day whose figures it shows, as `YYYY-MM-DD`; null for the latest. */
+  day: string | null;
+};
+
+/** What GitHub accepts in a name, so that nothing else gets into the page nor into its links. */
+const REPOSITORY_PATH = /^#\/repo\/([a-z\d][\w-]{0,38}\/(?!\.{1,2}$)[\w.-]{1,100})$/i;
+
+export function repositoryHref({ fullName, day }: RepositoryLocation): string {
+  return `#/repo/${fullName}${day === null ? '' : `?day=${day}`}`;
+}
+
+/** Null for anything else than a repository page. An invalid day is left out. */
+export function parseRepositoryHash(hash: string): RepositoryLocation | null {
+  const [path = '', parameters = ''] = hash.split('?', 2);
+  const fullName = REPOSITORY_PATH.exec(path)?.[1];
+  if (fullName === undefined) return null;
+  const day = new URLSearchParams(parameters).get('day');
+  return { fullName, day: day !== null && isDay(day) ? day : null };
+}
+
+/** The address of a page of the app, to share. */
+export const absoluteUrl = (href: string) => `${window.location.origin}${window.location.pathname}${href}`;
+
 const listeners = new Set<() => void>();
 /** The hash to write once the user stops typing, in place of `base`. */
 let pending: { base: string; hash: string; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -139,53 +166,73 @@ export function navigateTyping(hash: string) {
   notify();
 }
 
-/** Hash routing: GitHub Pages only serves the root document. */
-export function useAppLocation(): AppLocation {
-  const hash = useSyncExternalStore(subscribe, getHash);
-  return useMemo(() => parseHash(hash), [hash]);
+/** The state of the history entry of a repository page: where it was opened from. */
+type RepositoryEntry = {
+  /** Hash of the page underneath. */
+  list: string;
+  /** Entries to go back to reach that page: one more for each similar repository opened from another. */
+  depth: number;
+};
+
+function readRepositoryEntry(): RepositoryEntry | null {
+  const state = window.history.state as Partial<RepositoryEntry> | string | null;
+  return typeof state === 'object' && state?.list !== undefined && state.depth !== undefined
+    ? { list: state.list, depth: state.depth }
+    : null;
 }
 
-const OVERLAY_ENTRY = 'overlay';
+function getRepositoryHash(): string | null {
+  const { hash } = window.location;
+  return parseRepositoryHash(hash) && hash;
+}
 
-/**
- * Something open over the page, with a history entry of its own at the same address: going back closes it, and closing
- * it goes back. It does not come back with the entry, neither after a reload nor when going forward.
- */
-export function useOverlay<T>(): { content: T | null; open: (content: T) => void; close: () => void } {
-  const [content, setContent] = useState<T | null>(null);
-  /** Going back takes a moment: a second time would leave the page. */
-  const isLeaving = useRef(false);
+/** The hash of the page on display, or of the one under the repository page. */
+function getListHash(): string {
+  return getRepositoryHash() === null ? getHash() : (readRepositoryEntry()?.list ?? routeHref('home'));
+}
 
-  const open = useCallback((newContent: T) => {
-    writePending();
-    // An entry that could not be left is an ordinary one from now on.
-    if (window.history.state === OVERLAY_ENTRY) window.history.replaceState(null, '');
-    window.history.pushState(OVERLAY_ENTRY, '');
-    isLeaving.current = false;
-    setContent(newContent);
-  }, []);
+/** Opens the page of a repository over the current one, or over the page of another repository. */
+export function openRepository(location: RepositoryLocation) {
+  const depth = getRepositoryHash() === null ? 0 : (readRepositoryEntry()?.depth ?? 0);
+  navigate(repositoryHref(location), { list: getListHash(), depth: depth + 1 } satisfies RepositoryEntry);
+}
 
-  const close = useCallback(() => {
-    if (isLeaving.current) return;
-    isLeaving.current = true;
-    window.history.back();
-  }, []);
+/** Going back takes a moment: a second time would leave the app. */
+let isClosing = false;
 
-  const followHistory = useEffectEvent(() => {
-    if (window.history.state !== OVERLAY_ENTRY) setContent(null);
-    else if (content === null) close();
-  });
+/** Goes back to the page underneath, whatever the number of repositories opened since. */
+export function closeRepository() {
+  const entry = readRepositoryEntry();
+  if (isClosing || !entry) return;
+  isClosing = true;
+  window.addEventListener('popstate', () => (isClosing = false), { once: true });
+  window.history.go(-entry.depth);
+}
+
+/** Gives a repository page opened from a link the default page underneath, to go back to. */
+function insertListEntry() {
+  const { hash } = window.location;
+  const list = routeHref('home');
+  window.history.replaceState(null, '', list);
+  window.history.pushState({ list, depth: 1 } satisfies RepositoryEntry, '', hash);
+}
+
+/** Hash routing: GitHub Pages only serves the root document. */
+export function useAppLocation(): AppLocation & {
+  /** The repository whose page is open over the route. */
+  repository: RepositoryLocation | null;
+} {
+  const listHash = useSyncExternalStore(subscribe, getListHash);
+  const repositoryHash = useSyncExternalStore(subscribe, getRepositoryHash);
 
   useEffect(() => {
-    const onPopState = () => {
-      isLeaving.current = false;
-      followHistory();
-    };
-    window.addEventListener('popstate', onPopState);
-    // Reloaded while open.
-    if (window.history.state === OVERLAY_ENTRY) close();
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [close]);
+    if (repositoryHash !== null && !readRepositoryEntry()) insertListEntry();
+  }, [repositoryHash]);
 
-  return { content, open, close };
+  const location = useMemo(() => parseHash(listHash), [listHash]);
+  const repository = useMemo(
+    () => (repositoryHash === null ? null : parseRepositoryHash(repositoryHash)),
+    [repositoryHash]
+  );
+  return { ...location, repository };
 }

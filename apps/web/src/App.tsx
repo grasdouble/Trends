@@ -1,14 +1,16 @@
+import type { RefObject } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { IconName } from '@grasdouble/lufa_design-system';
-import type { CollectedRepository, Criterion, Filters, Repository, TrendWindow } from '@grasdouble/trends_core';
+import type { Criterion, Filters, Repository, TrendWindow } from '@grasdouble/trends_core';
 import { Icon, useTheme } from '@grasdouble/lufa_design-system';
 import { addFilter, hasFilters, hasTastes, removeFilter } from '@grasdouble/trends_core';
 
 import type { RefreshOutcome } from './data/useTrendsData.ts';
 import type { ProfileFilterHandler } from './pages/filter-profile-actions.ts';
 import type { TrendingChange } from './pages/RecommendationsPage.tsx';
-import type { Route, TrendingQuery, View } from './routing.ts';
+import type { CurrentRepository } from './repository-page/find-repository.ts';
+import type { RepositoryLocation, Route, TrendingQuery, View } from './routing.ts';
 import type { ListLayout } from './storage/storage.ts';
 import type { ToastMessage } from './ui/Toast.tsx';
 import styles from './App.module.css';
@@ -19,16 +21,20 @@ import { createFilterProfileActions } from './pages/filter-profile-actions.ts';
 import { RecommendationsPage } from './pages/RecommendationsPage.tsx';
 import { SavedPage } from './pages/SavedPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
-import { ReadmePanel } from './readme/ReadmePanel.tsx';
+import { findNeighbor } from './repositories/focus-neighbor.ts';
 import { createRepositoryActions } from './repositories/repository-actions.ts';
+import { findRepository } from './repository-page/find-repository.ts';
+import { RepositoryPage } from './repository-page/RepositoryPage.tsx';
 import {
+  absoluteUrl,
+  closeRepository,
   navigate,
   navigateTyping,
   redirect,
+  repositoryHref,
   routeHref,
   trendingHref,
   useAppLocation,
-  useOverlay,
   viewOf,
 } from './routing.ts';
 import { shareLink } from './share.ts';
@@ -54,14 +60,13 @@ const REFRESH_MESSAGES: Readonly<Record<RefreshOutcome, string>> = {
 export function App() {
   // Applies the stored color mode, or the one of the system, to the document.
   useTheme();
-  const { route, query } = useAppLocation();
+  const { route, query, repository: openedRepository } = useAppLocation();
   const { userState, problem } = useUserState();
   const { trends, days, reload, refresh, isRefreshing } = useTrendsData();
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const { content: readmeRepository, open: openReadme, close: closeReadme } = useOverlay<Repository>();
   const [layout, setLayout] = useState(readListLayout);
   const closeToast = useCallback(() => setToast(null), []);
-  const actions = useMemo(() => createRepositoryActions(setToast, openReadme), [openReadme]);
+  const actions = useMemo(() => createRepositoryActions(setToast), []);
 
   const changeLayout = (newLayout: ListLayout) => {
     setLayout(newLayout);
@@ -77,17 +82,17 @@ export function App() {
   const page = viewOf(route) ? 'home' : route;
   const defaultView = hasTastes(userState.profile) ? 'for-you' : 'all';
   const view = viewOf(route) ?? defaultView;
-  const mainRef = usePageChange(page);
+  const mainRef = usePageChange(page, openedRepository?.fullName);
   const latest = trends.status === 'ready' ? trends.data : undefined;
-  /** Trending or not: a repository in both lists comes from the trending ones. */
-  const currentById = useMemo(
-    () =>
-      latest &&
-      new Map<number, CollectedRepository>(
-        [...(latest.emerging ?? []), ...latest.repositories].map((repository) => [repository.id, repository])
-      ),
-    [latest]
-  );
+  const currentById = useMemo(() => {
+    if (!latest) return undefined;
+    const byId = new Map<number, CurrentRepository>(latest.emerging?.map((repository) => [repository.id, repository]));
+    for (const repository of latest.repositories) {
+      const emerging = byId.get(repository.id)?.emerging;
+      byId.set(repository.id, emerging ? { ...repository, emerging } : repository);
+    }
+    return byId;
+  }, [latest]);
   const currentRepositories = useMemo(() => currentById && [...currentById.values()], [currentById]);
 
   const latestGeneratedAt = latest?.generatedAt;
@@ -155,7 +160,30 @@ export function App() {
       showToast: setToast,
     })[action](filter);
 
-  const currentReadmeRepository = readmeRepository && currentById?.get(readmeRepository.id);
+  const openedDay = openedRepository?.day ?? null;
+  const isOpenedDayPublished = openedDay !== null && pastDays.includes(openedDay);
+  const otherDay = usePastDay(isOpenedDayPublished && openedDay !== pastDay?.day ? openedDay : null, latestGeneratedAt);
+  const openedPastDay = isOpenedDayPublished ? (otherDay ?? pastDay) : null;
+
+  const neighborRef = useRef<HTMLElement>(null);
+  useFocusAfterRepository(openedRepository !== null, neighborRef);
+  const dismissOpened = (repository: Repository) => {
+    // The link that opened the page goes away with its card.
+    const link = document.querySelector(`main h2 a[href="${window.location.hash}"]`);
+    neighborRef.current = link && findNeighbor(link);
+    closeRepository();
+    actions.dismiss(repository);
+  };
+  const shareRepositoryPage = (location: RepositoryLocation) =>
+    void shareLink(
+      {
+        title: location.fullName,
+        url: absoluteUrl(repositoryHref(location)),
+        subject: location.fullName,
+        fallbackHint: 'Try again in a browser.',
+      },
+      setToast
+    );
 
   return (
     <div className={styles.app}>
@@ -242,12 +270,28 @@ export function App() {
         )}
         {route === 'settings' && <SettingsPage userState={userState} repositories={currentRepositories} />}
       </main>
-      <Toast message={toast} onClose={closeToast} />
-      {readmeRepository && (
-        <ReadmePanel
-          repository={currentReadmeRepository ?? readmeRepository}
-          isCurrent={!!currentReadmeRepository}
-          onClose={closeReadme}
+      <Toast message={openedRepository ? null : toast} onClose={closeToast} />
+      {openedRepository && (
+        <RepositoryPage
+          // Another repository starts over: scroll, focus and README.
+          key={repositoryHref(openedRepository)}
+          location={openedRepository}
+          found={findRepository(openedRepository.fullName, {
+            trends,
+            currentById,
+            currentRepositories,
+            pastDay: openedPastDay,
+            isDayPending: openedDay !== null && days === null,
+            userState,
+          })}
+          latestDay={latestDay}
+          currentRepositories={currentRepositories}
+          userState={userState}
+          actions={actions}
+          onDismiss={dismissOpened}
+          onShare={shareRepositoryPage}
+          onReload={reload}
+          toast={<Toast message={toast} onClose={closeToast} />}
         />
       )}
     </div>
@@ -300,13 +344,34 @@ function useTrendingLink(
   };
 }
 
-/** Does what a browser does when loading another page: title, scroll and focus go back to the start. */
-function usePageChange(page: Route) {
+/**
+ * The dialog gives the focus back to what opened it. When that is gone, or for a link that opened the app, the focus
+ * goes to the element of this ref, or to the page.
+ */
+function useFocusAfterRepository(isOpen: boolean, targetRef: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!isOpen) return;
+    return () => {
+      const target = targetRef.current;
+      targetRef.current = null;
+      if (document.activeElement !== document.body) return;
+      (target?.isConnected ? target : document.querySelector('main'))?.focus({ preventScroll: true });
+    };
+  }, [isOpen, targetRef]);
+}
+
+/**
+ * Does what a browser does when loading another page: title, scroll and focus go back to the start.
+ * @param openedName full name of the repository whose page is open over it
+ */
+function usePageChange(page: Route, openedName: string | undefined) {
   const mainRef = useRef<HTMLElement>(null);
   const previousPage = useRef(page);
   useEffect(() => {
-    const label = PAGES.find(({ route }) => route === page)?.label;
-    document.title = page === 'home' || !label ? 'Trends' : `${label} · Trends`;
+    const label = openedName ?? (page === 'home' ? undefined : PAGES.find(({ route }) => route === page)?.label);
+    document.title = label ? `${label} · Trends` : 'Trends';
+  }, [page, openedName]);
+  useEffect(() => {
     if (previousPage.current === page) return;
     previousPage.current = page;
     window.scrollTo(0, 0);

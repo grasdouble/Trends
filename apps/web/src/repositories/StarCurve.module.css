@@ -1,6 +1,9 @@
-/* Shares the line of the measures when it fits, and takes one of its own otherwise. */
 .curve {
   display: block;
+}
+
+/* Shares the line of the measures when it fits, and takes one of its own otherwise. */
+.compact {
   /* About 2px per day at least. */
   flex: 1 1 3.5rem;
   align-self: flex-end;
@@ -10,7 +13,7 @@
 }
 
 .other {
-  fill: var(--lufa-semantic-ui-text-tertiary);
+  fill: var(--curve-color, var(--lufa-semantic-ui-text-tertiary));
 }
 
 .highlighted {

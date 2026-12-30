@@ -73,5 +73,9 @@ export function Toast({ message, onClose }: ToastProps) {
 
 /** The button is about to disappear: the focus must not go back to the top of the document. */
 function leaveFocus(region: HTMLElement | null) {
-  if (region?.contains(document.activeElement)) document.querySelector('main')?.focus({ preventScroll: true });
+  if (!region?.contains(document.activeElement)) return;
+  // A modal dialog keeps the focus for itself.
+  const target =
+    region.closest('dialog')?.querySelector<HTMLElement>('[tabindex="0"]') ?? document.querySelector('main');
+  target?.focus({ preventScroll: true });
 }

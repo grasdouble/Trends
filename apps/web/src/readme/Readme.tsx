@@ -1,66 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { Repository } from '@grasdouble/trends_core';
 import { Alert, Button, Stack, Text, useTheme } from '@grasdouble/lufa_design-system';
 
 import type { ReadmeResult } from './fetch-readme.ts';
 import { formatTime } from '../format.ts';
-import { FlagAlert } from '../repositories/FlagReasons.tsx';
-import { Dialog } from '../ui/Dialog.tsx';
 import { Prose } from '../ui/Prose.tsx';
 import { fetchReadme } from './fetch-readme.ts';
 import { findSection, sanitizeReadme, SECTION_ATTRIBUTE } from './sanitize-readme.ts';
 
-export type ReadmePanelProps = {
-  repository: Repository;
-  /** False once newer data has left the repository out while the panel was open: its flag may be out of date. */
-  isCurrent: boolean;
-  onClose: () => void;
-};
-
-export function ReadmePanel({ repository, isCurrent, onClose }: ReadmePanelProps) {
-  const { fullName, url, flag } = repository;
-  return (
-    <Dialog
-      placement="side"
-      title={fullName}
-      onClose={onClose}
-      footer={
-        <Button
-          as="a"
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          appearance="outline"
-          variant="neutral"
-          iconRight="external-link"
-        >
-          Open on GitHub
-        </Button>
-      }
-    >
-      <Stack>
-        {flag && <FlagAlert flag={flag} />}
-        {/* A Suspect repository must not get its links into the app: its README is not even requested. */}
-        {flag?.level !== 'suspect' &&
-          (isCurrent ? (
-            <Readme key={fullName} fullName={fullName} />
-          ) : (
-            <Alert>This repository is no longer in the collected data. Read its README on GitHub.</Alert>
-          ))}
-      </Stack>
-    </Dialog>
-  );
-}
-
-function Readme({ fullName }: { fullName: string }) {
+/** Requests the README as soon as it is rendered. Never for a **Suspect** repository: its links must not get into the app. */
+export function Readme({ fullName }: { fullName: string }) {
   const [result, setResult] = useState<ReadmeResult | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchReadme(fullName, controller.signal).then(setResult, () => {
-      // Aborted: the panel no longer waits for this README.
+      // Aborted: the page no longer waits for this README.
     });
     return () => controller.abort();
   }, [fullName, attempt]);

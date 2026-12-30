@@ -1,0 +1,46 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  align-items: center;
+  padding-block: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.item + .item {
+  border-top: 1px solid var(--lufa-semantic-ui-border-default);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.link {
+  overflow-wrap: anywhere;
+}
+
+/* The whole item opens the page. */
+.link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.description {
+  overflow: hidden;
+  font-size: var(--lufa-semantic-typography-body-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.facts {
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-caption);
+}

@@ -44,6 +44,11 @@ export function listDailyStars(history: readonly StarWeek[], now: Date, length: 
   return dailyStars;
 }
 
+/** Stars gained over a window, from the new stars of each of the last complete days, oldest first. */
+export function gainOf(dailyStars: readonly number[], window: TrendWindow): number {
+  return dailyStars.slice(-WINDOW_DAYS[window]).reduce((sum, stars) => sum + stars, 0);
+}
+
 /** Measures a window without applying its gain floor. `now` only serves to leave out the days not closed yet. */
 export function measureTrend(
   currentStars: number,

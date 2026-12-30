@@ -10,9 +10,6 @@ import { userStateStore } from './storage/storage.ts';
 
 const SUSPECT: Flag = { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] };
 const CAUTION: Flag = { level: 'caution', reasons: ['few-forks', 'new-owner'] };
-const README_HTML =
-  '<div id="readme" data-path="README.md"><article><a href="https://example.com/">Get it</a></article></div>';
-
 const repository = (id: number, name: string, flag?: Flag): TrendingRepository => ({
   id,
   fullName: `owner/${name}`,
@@ -38,13 +35,6 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal('scrollTo', vi.fn());
-  // Not implemented by jsdom.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-  };
   dataGate = Promise.resolve();
   generatedAt = '2026-12-27T03:00:00.000Z';
   requests = [];
@@ -53,7 +43,6 @@ beforeEach(() => {
     requests.push(url);
     const dayFile = url.split('data/days/')[1];
     if (dayFile) return history[dayFile]?.() ?? new Response('', { status: 404 });
-    if (!url.endsWith('data/trends.json')) return new Response(README_HTML);
     await dataGate;
     return Response.json({ generatedAt, repositories: published });
   });
@@ -86,10 +75,6 @@ async function open(hash: string) {
 }
 
 const names = () => [...document.querySelectorAll('article h2 a')].map((link) => link.textContent?.split(' ')[0]);
-const dialog = () => document.querySelector('dialog');
-const readmeRequests = () => requests.filter((url) => url.includes('api.github.com'));
-
-const hasReadmeButton = () => document.querySelector('button[aria-label^="README of"]') !== null;
 
 async function chooseWindow(label: string) {
   const input = [...document.querySelectorAll('label')]
@@ -193,104 +178,6 @@ it('keeps a way out when the Suspect-only mode has nothing in the new window', a
   await click('Back to all');
   await chooseWindow('7 days');
   expect(names()).toEqual(['owner/plain']);
-});
-
-it('never requests the README of a Suspect repository', async () => {
-  published = [repository(1, 'suspect', SUSPECT)];
-  await open('#/all');
-  await click('Show only Suspect');
-  await click('README of owner/suspect');
-  expect(dialog()?.textContent).toContain('Suspect: unusual activity compared to stars');
-  expect([...(dialog()?.querySelectorAll('a') ?? [])].map(({ href }) => href)).toEqual([
-    'https://github.com/owner/suspect',
-  ]);
-  expect(readmeRequests()).toEqual([]);
-});
-
-describe.each([
-  ['saved', saveRepository],
-  ['dismissed', dismissRepository],
-])('README of a %s repository', (route, keep) => {
-  const keepSnapshot = (flag?: Flag) => userStateStore.update((state) => keep(state, repository(1, 'kept', flag)));
-  const card = () => document.querySelector('article');
-
-  it('is offered once the current data has the repository, and blocked when it became Suspect', async () => {
-    keepSnapshot();
-    published = [repository(1, 'kept', SUSPECT)];
-    let releaseData!: () => void;
-    dataGate = new Promise((resolve) => (releaseData = resolve));
-    await open(`#/${route}`);
-    expect(hasReadmeButton()).toBe(false);
-
-    await settle(releaseData);
-    expect(card()?.textContent).toContain('Suspect');
-    await click('README of owner/kept');
-    expect(dialog()?.textContent).toContain('Its README is not shown in Trends');
-    expect(readmeRequests()).toEqual([]);
-  });
-
-  it('is requested for a repository of the current data', async () => {
-    // A name of its own: READMEs are cached across tests.
-    const current = repository(1, `current-${route}`);
-    userStateStore.update((state) => keep(state, current));
-    published = [current];
-    await open(`#/${route}`);
-    await click(`README of ${current.fullName}`);
-    expect(readmeRequests()).toEqual([`https://api.github.com/repos/${current.fullName}/readme`]);
-  });
-
-  it.each([
-    ['without flag', undefined],
-    ['with a flag', SUSPECT],
-  ])('is not offered for a snapshot %s that is not in the data', async (_, flag) => {
-    keepSnapshot(flag);
-    published = [repository(2, 'other')];
-    await open(`#/${route}`);
-    expect(hasReadmeButton()).toBe(false);
-    expect(card()?.querySelector('h2 a')?.getAttribute('href')).toBe('https://github.com/owner/kept');
-    expect(card()?.textContent?.includes('Suspect')).toBe(flag !== undefined);
-    expect(readmeRequests()).toEqual([]);
-  });
-
-  it('is not offered when the data could not be loaded', async () => {
-    keepSnapshot();
-    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
-    await open(`#/${route}`);
-    expect(card()).not.toBeNull();
-    expect(hasReadmeButton()).toBe(false);
-  });
-});
-
-it('takes the README away from an open panel when newer data leaves its repository out', async () => {
-  published = [repository(1, 'leaving')];
-  await open('#/all');
-  await click('README of owner/leaving');
-  expect(dialog()?.textContent).toContain('Get it');
-
-  published = [repository(2, 'other')];
-  generatedAt = '2026-12-28T03:00:00.000Z';
-  await click('Refresh');
-  expect(dialog()?.textContent).not.toContain('Get it');
-  expect(dialog()?.textContent).toContain('no longer in the collected data');
-  expect(dialog()?.querySelector('a')?.href).toBe('https://github.com/owner/leaving');
-  expect(readmeRequests()).toHaveLength(1);
-});
-
-it('drops the flag of the snapshot when the current data no longer has it', async () => {
-  userStateStore.update((state) => saveRepository(state, repository(1, 'cleared', SUSPECT)));
-  published = [repository(1, 'cleared')];
-  await open('#/saved');
-  expect(document.querySelector('article')?.textContent).not.toContain('Suspect');
-  await click('README of owner/cleared');
-  expect(readmeRequests()).toHaveLength(1);
-});
-
-it('shows the README of a Caution repository under the warning', async () => {
-  published = [repository(1, 'caution', CAUTION)];
-  await open('#/all');
-  await click('README of owner/caution');
-  expect(readmeRequests()).toEqual(['https://api.github.com/repos/owner/caution/readme']);
-  expect(dialog()?.textContent).toMatch(/Caution: unusual activity compared to stars.*Get it/s);
 });
 
 describe('refresh', () => {
@@ -467,12 +354,9 @@ describe('past days', () => {
     expect(names()).toEqual(['owner/rust']);
   });
 
-  it('offers the README only for repositories of the latest data, and saves and dismisses the others', async () => {
+  it('saves and dismisses repositories, in the latest data or not', async () => {
     await open('#/all');
     await pick(PAST);
-    const readmeButtons = [...document.querySelectorAll('button[aria-label^="README of"]')];
-    expect(readmeButtons.map((button) => button.getAttribute('aria-label'))).toEqual(['README of owner/both']);
-
     await click('Save owner/past');
     await click('Dismiss owner/both');
     const { saved, dismissed } = userStateStore.getSnapshot().userState;

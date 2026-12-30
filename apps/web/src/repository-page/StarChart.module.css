@@ -1,0 +1,68 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  margin: 0;
+}
+
+.caption {
+  font-size: var(--lufa-semantic-typography-body-small);
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--lufa-semantic-ui-spacing-tight) var(--lufa-semantic-ui-spacing-compact);
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: end;
+}
+
+.zero {
+  margin-top: auto;
+}
+
+/* No window to highlight here: every day has the same color. */
+.curve {
+  --curve-color: var(--lufa-semantic-interactive-link-default);
+
+  width: 100%;
+  height: 10rem;
+  /* The level of the best day. */
+  border-top: 1px dashed var(--lufa-semantic-ui-border-default);
+}
+
+.days {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+}
+
+.values {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--lufa-semantic-typography-body-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.values :is(th, td) {
+  padding-block: var(--lufa-semantic-ui-spacing-tight);
+  font-weight: inherit;
+  text-align: start;
+}
+
+.values :is(th, td):last-child {
+  text-align: end;
+}
+
+.values thead {
+  color: var(--lufa-semantic-ui-text-secondary);
+}

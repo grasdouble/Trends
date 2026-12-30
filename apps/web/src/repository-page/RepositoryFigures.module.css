@@ -1,0 +1,49 @@
+.total strong {
+  font-size: var(--lufa-semantic-typography-body-large);
+  font-variant-numeric: tabular-nums;
+}
+
+.windows {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.windows :is(th, td) {
+  padding-block: var(--lufa-semantic-ui-spacing-compact);
+  font-weight: inherit;
+  text-align: end;
+}
+
+.windows :is(th, td):first-child {
+  text-align: start;
+}
+
+.windows tbody tr {
+  border-top: 1px solid var(--lufa-semantic-ui-border-default);
+}
+
+.windows thead,
+.none,
+.emerging dt {
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-caption);
+}
+
+.score {
+  color: var(--lufa-semantic-interactive-link-default);
+}
+
+.emerging {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact) var(--lufa-semantic-ui-spacing-comfortable);
+  margin: 0;
+}
+
+.emerging dd {
+  margin: 0;
+  font-size: var(--lufa-semantic-typography-body-large);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

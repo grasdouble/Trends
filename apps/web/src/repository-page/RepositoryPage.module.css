@@ -1,0 +1,41 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lufa-semantic-ui-spacing-default);
+}
+
+.description {
+  overflow-wrap: anywhere;
+}
+
+.labels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+}
+
+/* Small buttons, but tall enough for a finger. */
+.actions > * {
+  min-height: 2.75rem;
+  padding-inline: var(--lufa-semantic-ui-spacing-snug);
+}
+
+.label {
+  display: flex;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  align-items: center;
+}
+
+.readme {
+  min-width: 0;
+}
+
+.readme:focus {
+  outline: none;
+}

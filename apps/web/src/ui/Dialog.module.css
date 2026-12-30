@@ -80,6 +80,8 @@
 }
 
 .body {
+  /* Keeps what is positioned in it, such as visually hidden text, from making the whole dialog scroll. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

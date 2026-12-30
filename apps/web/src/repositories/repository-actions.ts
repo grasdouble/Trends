@@ -20,14 +20,11 @@ export type RepositoryActions = {
   unsave: (repository: Repository) => void;
   dismiss: (repository: Repository) => void;
   restore: (repository: Repository) => void;
-  openReadme: (repository: Repository) => void;
+  /** Shares its address on GitHub. */
   share: (repository: Repository) => void;
 };
 
-export function createRepositoryActions(
-  showToast: (message: ToastMessage) => void,
-  openReadme: (repository: Repository) => void
-): RepositoryActions {
+export function createRepositoryActions(showToast: (message: ToastMessage) => void): RepositoryActions {
   const save = (repository: Repository, savedOn = currentDay()) =>
     userStateStore.update((state) => saveRepository(state, repository, savedOn));
   const unsave = ({ id }: Repository) => userStateStore.update((state) => unsaveRepository(state, id));
@@ -65,7 +62,6 @@ export function createRepositoryActions(
       restore(repository);
       showToast({ text: `Restored ${repository.fullName}`, onUndo: () => dismiss(repository) });
     },
-    openReadme,
     share: ({ fullName, url }) =>
       void shareLink(
         { title: fullName, url, subject: fullName, fallbackHint: 'Open it on GitHub to copy its address.' },

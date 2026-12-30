@@ -10,7 +10,7 @@ import type { RepositoryCardProps } from '../repositories/RepositoryCard.tsx';
 import type { ListLayout } from '../storage/storage.ts';
 import type { EmptyStateProps } from '../ui/EmptyState.tsx';
 import { formatCount, formatDateTime, formatInteger } from '../format.ts';
-import { ReadmeButton, RemovalButton, SaveButton, ShareButton } from '../repositories/RepositoryActionButtons.tsx';
+import { RemovalButton, SaveButton, ShareButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
 import { SwipeableRepository } from '../repositories/SwipeableRepository.tsx';
@@ -22,6 +22,8 @@ export type RankedViewProps<T extends { repository: CollectedRepository }> = {
   items: readonly T[];
   /** Date-time of the data on display. */
   generatedAt: string;
+  /** The past day on display; null for the latest. */
+  day: string | null;
   isStale: boolean;
   search: string;
   filters: Filters;
@@ -57,6 +59,7 @@ export type RankedViewProps<T extends { repository: CollectedRepository }> = {
 export function RankedView<T extends { repository: CollectedRepository }>({
   items,
   generatedAt,
+  day,
   isStale,
   search,
   filters,
@@ -162,13 +165,13 @@ export function RankedView<T extends { repository: CollectedRepository }>({
                   repository={repository}
                   {...getMeasures(item)}
                   collectedAt={generatedAt}
+                  day={day}
                   website={isSuspect ? undefined : current?.website}
                   filtering={{ filters, onChange: onFiltersChange }}
-                  headerAction={!isSuspect && <ShareButton repository={target} actions={actions} />}
                 >
                   <SaveButton repository={target} actions={actions} isSaved={isSaved} savedOn={savedOn} />
                   <RemovalButton iconLeft="eye-off" label="Dismiss" repository={target} onRemove={actions.dismiss} />
-                  {current && <ReadmeButton repository={current} actions={actions} />}
+                  {!isSuspect && <ShareButton repository={target} actions={actions} />}
                 </RepositoryCard>
               </SwipeableRepository>
             );

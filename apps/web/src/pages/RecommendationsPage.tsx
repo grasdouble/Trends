@@ -34,7 +34,7 @@ import type { RankedViewProps } from './RankedView.tsx';
 import { formatDay, WINDOW_LABELS } from '../format.ts';
 import { InstallHint } from '../install/InstallHint.tsx';
 import { LayoutButton } from '../repositories/LayoutButton.tsx';
-import { routeHref, trendingHref } from '../routing.ts';
+import { absoluteUrl, routeHref, trendingHref } from '../routing.ts';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { RefreshIcon } from '../ui/RefreshIcon.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
@@ -150,6 +150,7 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
   };
 
   const viewProps = {
+    day: pastDay?.day ?? null,
     isStale: !pastDay && trends.status === 'ready' && trends.isStale,
     search,
     filters,
@@ -196,9 +197,7 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
               aria-label="Share view"
               // Built from what is on screen: the address can lag behind it, and a plain #/ holds none of it.
               onClick={() =>
-                onShareView(
-                  `${location.origin}${location.pathname}${trendingHref(view, { window, day: pastDay?.day ?? null, search, filters })}`
-                )
+                onShareView(absoluteUrl(trendingHref(view, { window, day: pastDay?.day ?? null, search, filters })))
               }
             >
               <ShareIcon />

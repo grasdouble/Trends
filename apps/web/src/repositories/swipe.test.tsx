@@ -80,9 +80,8 @@ const button = (name: string) =>
   [...document.querySelectorAll('button')].find(
     (element) => (element.getAttribute('aria-label') ?? element.textContent) === name
   )!;
-const link = (id: number) => document.querySelector<HTMLElement>(`h2 a[href="${repository(id).url}"]`)!;
-const names = () =>
-  [...document.querySelectorAll('ol > li h2 a')].map((a) => a.getAttribute('href')?.split('/').at(-1));
+const link = (id: number) => document.querySelector<HTMLElement>(`h2 a[aria-label="owner/r${id}"]`)!;
+const names = () => [...document.querySelectorAll('ol > li h2 a')].map((a) => a.textContent.split('/').at(-1));
 const toast = () => [...document.querySelectorAll('[role="status"]')].at(-1)?.textContent;
 const stored = () => {
   const { saved, dismissed } = userStateStore.getSnapshot().userState;

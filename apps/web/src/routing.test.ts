@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import type { TrendingQuery } from './routing.ts';
-import { EMPTY_QUERY, parseHash, trendingHref } from './routing.ts';
+import { EMPTY_QUERY, parseHash, parseRepositoryHash, repositoryHref, trendingHref } from './routing.ts';
 
 it('reads back everything it writes in a link', () => {
   const query: TrendingQuery = {
@@ -49,4 +49,31 @@ it('keeps the valid parameters next to invalid ones, and each topic once', () =>
     day: '2026-12-25',
     filters: { language: null, topics: ['cli', 'tui'] },
   });
+});
+
+it.each([null, '2026-12-25'])('reads back the address of a repository page, with the past day %s', (day) => {
+  const location = { fullName: 'Some-Owner_1/.name-1.x_y', day };
+  expect(parseRepositoryHash(repositoryHref(location))).toEqual(location);
+});
+
+it('leaves out what is invalid in the address of a repository page', () => {
+  expect(parseRepositoryHash('#/repo/a/b?day=2026-02-30&saved=1')).toEqual({ fullName: 'a/b', day: null });
+});
+
+it.each([
+  '#/repo/',
+  '#/repo/owner',
+  '#/repo/owner/',
+  '#/repo/owner/..',
+  '#/repo/owner/.',
+  '#/repo/owner/name/issues',
+  '#/repo/-owner/name',
+  '#/repo/owner/na%2Fme',
+  '#/repo/owner/<b>',
+  `#/repo/${'a'.repeat(40)}/name`,
+  `#/repo/owner/${'a'.repeat(101)}`,
+  '#/repo/https://evil.example/x',
+  '#/all',
+])('takes "%s" for no repository', (hash) => {
+  expect(parseRepositoryHash(hash)).toBeNull();
 });

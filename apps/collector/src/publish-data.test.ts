@@ -154,6 +154,11 @@ it('keeps the daily stars and the details of every day, next to days collected w
     pushedOn: '2026-12-27',
     license: null,
     website: 'https://example.com',
+    forks: 100,
+    issues: null,
+    pullRequests: 40,
+    watchers: 30,
+    latestRelease: { tag: 'v1.2.0', publishedOn: '2026-12-20' },
   };
   await collect(
     ['2026-12-26T09:00:00.000Z', repository(1)],

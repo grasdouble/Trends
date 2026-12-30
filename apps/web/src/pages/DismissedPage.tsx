@@ -4,7 +4,7 @@ import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { ListLayout } from '../storage/storage.ts';
 import { LayoutButton } from '../repositories/LayoutButton.tsx';
 import { NotCollectedNote } from '../repositories/NotCollectedNote.tsx';
-import { ReadmeButton, RemovalButton } from '../repositories/RepositoryActionButtons.tsx';
+import { RemovalButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
@@ -60,7 +60,6 @@ export function DismissedPage({
                 note={currentById && !current && <NotCollectedNote />}
               >
                 <RemovalButton iconLeft="plus" label="Restore" repository={repository} onRemove={actions.restore} />
-                {current && <ReadmeButton repository={current} actions={actions} />}
               </RepositoryCard>
             );
           }}

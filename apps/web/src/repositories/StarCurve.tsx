@@ -1,10 +1,10 @@
 import type { TrendWindow } from '@grasdouble/trends_core';
-import { lastCompleteDay, WINDOW_DAYS } from '@grasdouble/trends_core';
+import { WINDOW_DAYS } from '@grasdouble/trends_core';
 
 import { formatDay, formatInteger } from '../format.ts';
+import { listCurveDays } from './curve-days.ts';
 import styles from './StarCurve.module.css';
 
-const DAY_MS = 86_400_000;
 /** In the units of the drawing, where a day is 1 wide. */
 const HEIGHT = 24;
 const GAP = 0.25;
@@ -20,10 +20,12 @@ export type StarCurveProps = {
   collectedAt: string;
   /** Highlights its days. */
   window?: TrendWindow;
+  /** Sizes it; as on a card by default. */
+  className?: string;
 };
 
 /** New stars per day. To be replaced by https://github.com/grasdouble/Lufa-Design-System/issues/147 */
-export function StarCurve({ dailyStars, collectedAt, window }: StarCurveProps) {
+export function StarCurve({ dailyStars, collectedAt, window, className = styles.compact }: StarCurveProps) {
   const max = Math.max(...dailyStars);
   const firstHighlighted = window ? dailyStars.length - WINDOW_DAYS[window] : dailyStars.length;
   const bars = (from: number, to: number) => {
@@ -40,7 +42,7 @@ export function StarCurve({ dailyStars, collectedAt, window }: StarCurveProps) {
   return (
     <svg
       role="img"
-      className={styles.curve}
+      className={`${styles.curve} ${className}`}
       viewBox={`0 0 ${dailyStars.length - GAP} ${HEIGHT + BASE_HEIGHT}`}
       preserveAspectRatio="none"
     >
@@ -62,9 +64,8 @@ export function StarCurve({ dailyStars, collectedAt, window }: StarCurveProps) {
 }
 
 function describe(dailyStars: readonly number[], max: number, collectedAt: string): string {
-  const lastDay = Date.parse(lastCompleteDay(new Date(collectedAt)));
-  const dayAt = (index: number) =>
-    formatDay(new Date(lastDay - (dailyStars.length - 1 - index) * DAY_MS).toISOString().slice(0, 10), 'short');
+  const days = listCurveDays(dailyStars.length, collectedAt);
+  const dayAt = (index: number) => formatDay(days[index]!, 'short');
   const total = dailyStars.reduce((sum, stars) => sum + stars, 0);
   const range = `New stars per day from ${dayAt(0)} to ${dayAt(dailyStars.length - 1)}: ${formatInteger(total)} in total`;
   return max > 0 ? `${range}, at most ${formatInteger(max)} on ${dayAt(dailyStars.indexOf(max))}` : range;

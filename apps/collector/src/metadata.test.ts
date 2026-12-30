@@ -23,8 +23,9 @@ const node = (id: string) => ({
   forkCount: 100,
   hasIssuesEnabled: true,
   issues: { totalCount: 50 },
-  pullRequests: { totalCount: 50 },
-  watchers: { totalCount: 50 },
+  pullRequests: { totalCount: 40 },
+  watchers: { totalCount: 30 },
+  latestRelease: { tagName: 'v1.2.0', publishedAt: '2026-12-20T22:00:00Z' },
   owner: {},
 });
 
@@ -104,6 +105,27 @@ describe('details', () => {
   it('do not claim that there is no license when it could not be read', async () => {
     const error = { type: 'SERVICE_UNAVAILABLE', message: 'Timeout', path: ['nodes', 0, 'licenseInfo'] };
     expect(await read({ licenseInfo: null }, [error])).not.toHaveProperty('license');
+  });
+
+  it('are the counters and the latest release', async () => {
+    expect(await read({})).toMatchObject({
+      forks: 100,
+      issues: 50,
+      pullRequests: 40,
+      watchers: 30,
+      latestRelease: { tag: 'v1.2.0', publishedOn: '2026-12-20' },
+    });
+  });
+
+  it('tell apart disabled issues, no release and a release that could not be read', async () => {
+    expect(await read({ hasIssuesEnabled: false, latestRelease: null })).toMatchObject({
+      issues: null,
+      latestRelease: null,
+    });
+    const error = { type: 'SERVICE_UNAVAILABLE', message: 'Timeout', path: ['nodes', 0, 'latestRelease'] };
+    const unread = await read({ latestRelease: null }, [error]);
+    expect(unread).not.toHaveProperty('latestRelease');
+    expect(unread).toHaveProperty('license', 'MIT');
   });
 
   it('leave out the push of an empty repository and what is not a web address', async () => {

@@ -4,6 +4,7 @@ export type {
   CollectedRepository,
   DayIndex,
   EmergingRepository,
+  Release,
   Repository,
   RepositoryDetails,
   SavedRepository,
@@ -27,11 +28,13 @@ export {
   type Filters,
   type Ranked,
 } from './filters.ts';
+export { selectSimilar } from './similar.ts';
 export { computeAcceleration, selectEmerging } from './emerging.ts';
 export { createRankComparer, type RankChange } from './rank-change.ts';
 export {
   computeTrends,
   lastCompleteDay,
+  gainOf,
   listDailyStars,
   measureTrend,
   type StarWeek,

@@ -43,22 +43,6 @@ export function SaveButton({
   );
 }
 
-/** Only for a repository of the current data: the flag of a snapshot may be out of date. */
-export function ReadmeButton({ repository, actions }: ActionButtonProps) {
-  return (
-    <Button
-      appearance="outline"
-      variant="neutral"
-      size="sm"
-      iconLeft="eye"
-      aria-label={`README of ${repository.fullName}`}
-      onClick={() => actions.openReadme(repository)}
-    >
-      README
-    </Button>
-  );
-}
-
 export function ShareButton({ repository, actions }: ActionButtonProps) {
   return (
     <Button

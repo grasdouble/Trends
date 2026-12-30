@@ -11,13 +11,9 @@
   align-items: flex-start;
 }
 
-/* Tall enough for a finger, without making the card taller nor moving away from its corner. */
-.header > button {
-  flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin: -0.25rem -0.5rem -0.25rem 0;
-  padding: 0;
+/* Large enough for a finger and away from the name, without making the card taller nor moving away from its corner. */
+.header > .github {
+  margin: -0.375rem -0.625rem -0.375rem var(--lufa-semantic-ui-spacing-tight);
 }
 
 .title {
@@ -41,15 +37,6 @@
 .link {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.link .linkIcon {
-  vertical-align: -0.125em;
-}
-
-/* The design system sizes the box of an icon but not the height of its drawing, which overflows. */
-.linkIcon > svg {
-  height: 100%;
 }
 
 .description {
@@ -130,9 +117,13 @@
   isolation: isolate;
 }
 
-.header > .toggle {
+.toggle {
   display: flex;
+  flex: none;
   width: 1.5rem;
+  height: 2.5rem;
+  margin: -0.25rem -0.5rem -0.25rem 0;
+  padding: 0;
   align-items: center;
   justify-content: center;
   border: 0;
@@ -165,7 +156,7 @@
 }
 
 .listed > .header .link,
-.listed > .header > button:not(.toggle) {
+.listed > .header > .github {
   position: relative;
   z-index: 1;
 }
@@ -176,14 +167,10 @@
  */
 .open > .header {
   --avatar-size: 1.75rem;
-  --buttons-width: 1.5rem;
+  --buttons-width: 4.5rem;
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-}
-
-.open > .header:has(> button:not(.toggle)) {
-  --buttons-width: 3.5rem;
 }
 
 .open .title {
@@ -194,7 +181,7 @@
 .open .title::before {
   float: right;
   width: var(--buttons-width);
-  height: 2rem;
+  height: 2.25rem;
   content: '';
 }
 
@@ -209,18 +196,13 @@
   vertical-align: middle;
 }
 
-/* The icon never ends up alone on a line. */
-.open .nameEnd {
-  white-space: nowrap;
-}
-
-.open > .header > button {
+.open > .header > :is(.github, .toggle) {
   grid-area: 1 / 1;
   align-self: start;
   justify-self: end;
 }
 
-.open > .header > button:not(.toggle) {
+.open > .header > .github {
   margin-right: 1.25rem;
 }
 
@@ -234,7 +216,7 @@
   --rank-width: 0rem;
 
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--lufa-semantic-ui-spacing-tight);
   min-height: 3.25rem;
   padding: 0.375rem var(--lufa-semantic-ui-spacing-compact);
@@ -261,6 +243,13 @@
   font-size: var(--lufa-semantic-typography-body-small);
   line-height: 1.375rem;
   white-space: nowrap;
+}
+
+/* A taller target: up to the edge of the row, and halfway to the summary. */
+.row .link::after {
+  position: absolute;
+  inset: -0.375rem -0.25rem -0.125rem;
+  content: '';
 }
 
 /* The avatar already tells the owner: its name gives way first. */
@@ -295,7 +284,7 @@
   white-space: nowrap;
 }
 
-/* Same as the icon of the link. */
+/* The design system sizes the box of an icon but not the height of its drawing, which overflows. */
 .summary svg {
   height: 100%;
 }
@@ -323,10 +312,22 @@
   display: none;
 }
 
-.row > .header > .toggle {
+.row > .header > .github {
   grid-area: 1 / 2;
-  height: 2.5rem;
+  align-self: center;
+  margin: -0.375rem 0;
+}
+
+.row > .header > .toggle {
+  grid-area: 1 / 3;
   margin: 0;
+}
+
+/* Nothing but its first letter would be left. */
+@media (max-width: 21.99rem) {
+  .summary > .language {
+    display: none;
+  }
 }
 
 @media (min-width: 24rem) {
@@ -338,7 +339,7 @@
 /* A single line, whose figures are aligned from one row to the next. */
 @media (min-width: 48rem) {
   .row > .header {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     gap: var(--lufa-semantic-ui-spacing-default);
     min-height: 2.75rem;
     padding-block: 0.125rem;
@@ -349,7 +350,7 @@
   }
 
   .summary {
-    grid-area: 1 / 2;
+    grid-area: 1 / 3;
     gap: var(--lufa-semantic-ui-spacing-default);
     align-self: center;
     padding-left: 0;
@@ -374,6 +375,6 @@
   }
 
   .row > .header > .toggle {
-    grid-area: 1 / 3;
+    grid-area: 1 / 4;
   }
 }

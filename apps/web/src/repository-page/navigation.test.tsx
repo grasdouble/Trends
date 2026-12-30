@@ -25,7 +25,7 @@ const repository = (id: number): TrendingRepository => ({
   url: `https://github.com/owner/r${id}`,
   description: null,
   language: null,
-  topics: [],
+  topics: ['cli'],
   stars: 1_000,
   trends: { '7d': { gain: 100, score: 10 - id } },
   ...(FLAGS[id] && { flag: FLAGS[id] }),
@@ -39,11 +39,16 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());
   vi.stubGlobal('innerWidth', 390);
   // Not implemented by jsdom.
+  let previousFocus: Element | null = null;
   HTMLDialogElement.prototype.showModal = function () {
+    previousFocus = document.activeElement;
     this.open = true;
+    this.querySelector('button')!.focus();
   };
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
+    if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
   };
   HTMLElement.prototype.setPointerCapture = vi.fn();
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, 800));
@@ -51,7 +56,7 @@ beforeEach(() => {
     if (url.includes('api.github.com')) return Promise.resolve(new Response(README_HTML));
     if (!url.endsWith('data/trends.json')) return Promise.resolve(new Response('', { status: 404 }));
     return Promise.resolve(
-      Response.json({ generatedAt: '2026-12-30T10:00:00.000Z', repositories: [1, 2, 3].map(repository) })
+      Response.json({ generatedAt: '2026-12-30T10:00:00.000Z', repositories: [1, 2, 3, 4].map(repository) })
     );
   });
   localStorage.clear();
@@ -99,7 +104,12 @@ const button = (name: string) =>
   [...document.querySelectorAll('button')].find(
     (element) => (element.getAttribute('aria-label') ?? element.textContent) === name
   )!;
-const openReadme = (id = 1) => settle(() => button(`README of owner/r${id}`).click());
+const link = (id: number) => document.querySelector<HTMLElement>(`main h2 a[href="#/repo/owner/r${id}"]`)!;
+const openPage = (id = 1) => settle(() => link(id).click());
+async function openReadme() {
+  await openPage();
+  await settle(() => button('Show README').click());
+}
 const back = () => travel(() => history.back());
 
 const CLOSINGS: [string, () => void][] = [
@@ -108,15 +118,17 @@ const CLOSINGS: [string, () => void][] = [
   ['the backdrop', () => dialog()!.click()],
 ];
 
-describe('history of the README', () => {
-  it('closes on Back, at the same address, which Back then leaves as before', async () => {
+describe('history of a repository page', () => {
+  it('closes on Back, which gives the list its address back and then leaves as before', async () => {
     await open('#/all?search=owner');
-    await openReadme();
+    await openPage();
     expect(dialog()).not.toBeNull();
-    expect(location.hash).toBe('#/all?search=owner');
+    expect(location.hash).toBe('#/repo/owner/r1');
+    expect(document.title).toBe('owner/r1 · Trends');
     await back();
     expect(dialog()).toBeNull();
     expect(location.hash).toBe('#/all?search=owner');
+    expect(document.title).toBe('Trends');
     await back();
     expect(history.state).toBe('before');
   });
@@ -124,7 +136,7 @@ describe('history of the README', () => {
   it.each(CLOSINGS)('leaves nothing behind when closed with %s, again and again', async (_, close) => {
     await open();
     for (let time = 0; time < 3; time++) {
-      await openReadme();
+      await openPage();
       await travel(close);
       expect(dialog()).toBeNull();
     }
@@ -135,7 +147,7 @@ describe('history of the README', () => {
 
   it('goes back only once when closed twice in a row', async () => {
     await open();
-    await openReadme();
+    await openPage();
     await travel(() => {
       button('Close').click();
       button('Close').click();
@@ -144,42 +156,97 @@ describe('history of the README', () => {
     expect(location.hash).toBe('#/all');
   });
 
-  it('neither reopens nor adds a step on Forward', async () => {
-    await open();
-    await openReadme();
+  it('opens the page again on Forward, over the same list', async () => {
+    await open('#/all?search=owner');
+    await openPage();
     await back();
     await travel(() => history.forward());
-    expect(dialog()).toBeNull();
-    await openReadme();
-    expect(dialog()).not.toBeNull();
-    await back();
-    await back();
-    expect(history.state).toBe('before');
+    expect(dialog()?.textContent).toContain('owner/r1');
+    await travel(() => button('Close').click());
+    expect(location.hash).toBe('#/all?search=owner');
   });
 
-  it('is closed after a reload, which leaves nothing behind', async () => {
-    await open();
-    await openReadme();
+  it('stays open after a reload, over the same list', async () => {
+    await open('#/all?search=owner');
+    await openPage();
     unmount();
     await render();
-    await travel();
-    expect(dialog()).toBeNull();
-    expect(location.hash).toBe('#/all');
+    expect(dialog()?.textContent).toContain('owner/r1');
+    await travel(() => button('Close').click());
+    expect(location.hash).toBe('#/all?search=owner');
     await back();
     expect(history.state).toBe('before');
   });
 
-  it('closes when the address changes, and Back skips it', async () => {
+  it('closes when the address changes to another page', async () => {
     await open();
-    await openReadme();
+    await openPage();
     await travel(() => (location.hash = '#/saved'));
     expect(dialog()).toBeNull();
     expect(document.title).toBe('Saved · Trends');
-    await back();
+  });
+
+  it.each([
+    ['closed', () => button('Close').click()],
+    ['left with Back', () => history.back()],
+  ])('is over the default list for a link, which it shows once %s', async (_, leave) => {
+    await open('#/repo/owner/r1');
+    expect(dialog()?.textContent).toContain('owner/r1');
+    expect(link(2)).not.toBeNull();
+    expect(location.hash).toBe('#/repo/owner/r1');
+    await travel(leave);
     expect(dialog()).toBeNull();
-    expect(location.hash).toBe('#/all');
+    expect(location.hash).toBe('#/');
+    expect(document.activeElement).toBe(document.querySelector('main'));
     await back();
     expect(history.state).toBe('before');
+  });
+
+  it('goes back through similar repositories one by one, but closes all of them at once', async () => {
+    const similar = (id: number) =>
+      settle(() => dialog()!.querySelector<HTMLElement>(`a[href="#/repo/owner/r${id}"]`)!.click());
+    const title = () => dialog()?.querySelector('h2')?.textContent;
+    await open('#/all?search=owner');
+    await openPage(1);
+    await similar(2);
+    expect(title()).toBe('owner/r2');
+    await similar(4);
+    expect(title()).toBe('owner/r4');
+    await back();
+    expect(title()).toBe('owner/r2');
+    await back();
+    expect(title()).toBe('owner/r1');
+    await similar(4);
+    await similar(2);
+    await travel(() => button('Close').click());
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/all?search=owner');
+    expect(document.activeElement).toBe(link(1));
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('keeps the list, its filters and its focus', async () => {
+    vi.mocked(scrollTo).mockClear();
+    await open('#/all?window=7d&search=owner');
+    const list = document.querySelector('ol');
+    await openPage(2);
+    await back();
+    expect(document.querySelector('ol')).toBe(list);
+    expect(document.activeElement).toBe(link(2));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('leaves a click with a modifier key to the browser', async () => {
+    await open();
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true });
+    // jsdom would follow the link in the same tab.
+    window.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    let isPrevented: boolean | undefined;
+    document.addEventListener('click', (event) => (isPrevented = event.defaultPrevented), { once: true });
+    await settle(() => void link(1).dispatchEvent(click));
+    expect(isPrevented).toBe(false);
+    expect(dialog()).toBeNull();
   });
 
   it('keeps a search being typed, and its single history entry', async () => {
@@ -194,8 +261,7 @@ describe('history of the README', () => {
     await type('o');
     await type('owner/r1');
     // Before the pause that writes the address.
-    await openReadme();
-    expect(location.hash).toBe('#/all?window=7d&search=owner%2Fr1');
+    await openPage();
     await back();
     expect(location.hash).toBe('#/all?window=7d&search=owner%2Fr1');
     await type('');
@@ -206,7 +272,7 @@ describe('history of the README', () => {
     expect(history.state).toBe('before');
   });
 
-  it('is not changed by the links to the sections', async () => {
+  it('is not changed by the links to the sections of the README', async () => {
     const scrollIntoView = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
     await open();
@@ -215,7 +281,7 @@ describe('history of the README', () => {
     await settle(() => dialog()!.querySelector<HTMLElement>('a[data-section]')!.click());
     expect(scrollIntoView).toHaveBeenCalledOnce();
     expect(history.length).toBe(length);
-    expect(location.hash).toBe('#/all');
+    expect(location.hash).toBe('#/repo/owner/r1');
     await back();
     expect(dialog()).toBeNull();
   });
@@ -255,8 +321,8 @@ async function swipe(target: Element, points: Point[], init?: PointerEventInit) 
 
 const by = (x: number, y = 0): Point[] => [START, [START[0] + x / 2, START[1] + y / 2], [START[0] + x, START[1] + y]];
 
-describe('swipe on the README', () => {
-  const text = () => dialog()!.querySelector('p')!;
+describe('swipe on a repository page', () => {
+  const text = () => dialog()!.querySelector('article p')!;
   const code = () => dialog()!.querySelector('code')!;
   /** Gives the code block something to scroll. */
   const scrollCode = (scrollLeft: number, direction = 'ltr') => {
@@ -288,10 +354,10 @@ describe('swipe on the README', () => {
   ])('closes the one of a %s repository too, as Back does', async (_, id) => {
     await open();
     if (id === 3) await settle(() => button('Show only Suspect').click());
-    await openReadme(id);
+    await openPage(id);
     await swipe(dialog()!.querySelector('strong')!, by(150));
     expect(dialog()).toBeNull();
-    await openReadme(id);
+    await openPage(id);
     await back();
     expect(dialog()).toBeNull();
     expect(location.hash).toBe('#/all');

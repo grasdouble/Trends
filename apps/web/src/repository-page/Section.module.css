@@ -1,0 +1,7 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lufa-semantic-ui-spacing-snug);
+  padding-top: var(--lufa-semantic-ui-spacing-default);
+  border-top: 1px solid var(--lufa-semantic-ui-border-default);
+}
