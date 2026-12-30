@@ -153,9 +153,9 @@ function Collection() {
         however fast it rises.
       </p>
       <p>
-        The first group is published as soon as it is measured, and the second one joins it about two hours later. Until
-        then the list is shorter, no rank change is shown, and the repositories you saved keep the figures of the last
-        complete collection.
+        The first group is published a few minutes into the collection, as soon as it is measured, and the second one
+        joins it typically about half an hour later. Until then the list is shorter, no rank change is shown, and the
+        repositories you saved keep the figures of the last complete collection.
       </p>
       <p>
         Trends keeps the best {formatInteger(PUBLISHED_LIMITS.trending)} trending repositories, by their best rank in

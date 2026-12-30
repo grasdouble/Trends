@@ -3,9 +3,14 @@ name: Deploy
 on:
   push:
     branches: [main]
-  # Called by the Collect workflow, whose pushes to `data` cannot trigger this one, with its complete data.
+  # Called twice by the Collect workflow, whose pushes to `data` cannot trigger this one: with its partial data, then
+  # with the complete one.
   workflow_call:
-  # Started by the Collect workflow with its partial data, or by hand.
+    inputs:
+      artifact-name:
+        description: 'Name of the Pages artifact, unique within the run (github-pages by default)'
+        type: string
+        required: false
   workflow_dispatch:
 
 permissions: {}
@@ -23,6 +28,9 @@ jobs:
     concurrency:
       group: pages
       cancel-in-progress: false
+    env:
+      # A push or a manual run has no such input.
+      ARTIFACT_NAME: ${{ inputs.artifact-name || 'github-pages' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -40,6 +48,9 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ env.ARTIFACT_NAME }}
           path: apps/web/dist
       - uses: actions/deploy-pages@v5
         id: deployment
+        with:
+          artifact_name: ${{ env.ARTIFACT_NAME }}

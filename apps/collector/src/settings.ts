@@ -14,8 +14,8 @@ export const RETENTION_DAYS = 30;
 export const PUBLISHED_DAYS = 90;
 
 /**
- * Longest collection. It normally takes a little over two hours: the hourly budget of `GITHUB_TOKEN`, 1,000 REST
- * requests, has to be renewed twice. What is not measured by then is left out. Keep it below the timeout of the job.
+ * Longest collection. It typically takes about half an hour, but it may wait for the hourly budget of `GITHUB_TOKEN`, 1,000 REST
+ * requests, to be renewed. What is not measured by then is left out. Keep it below the timeout of each job.
  */
 export const COLLECTION_BUDGET_MS = 150 * 60_000;
 

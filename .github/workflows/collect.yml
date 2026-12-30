@@ -16,21 +16,27 @@ on:
 
 permissions: {}
 
+# The whole run keeps its turn, so no other run can write to `data` between its jobs. A slot that starts during a
+# collection waits for it to end, then finds its data in the guard step.
+concurrency:
+  group: data
+  cancel-in-progress: false
+
 jobs:
-  collect:
+  # Fails when its data cannot be pushed: the sweep starts from that commit.
+  candidates:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # A collection takes a little over two hours, and stops by itself after 150 minutes: see COLLECTION_BUDGET_MS.
+    # A collection typically takes about half an hour. It may wait for the API quota, and stops by itself after 150
+    # minutes, both steps included: see COLLECTION_BUDGET_MS.
     timeout-minutes: 180
     permissions:
-      # To start the deployment of the partial data.
-      actions: write
       contents: write
       packages: read
-    # A slot that starts during a collection waits for it to end, then finds its data in the guard step.
-    concurrency:
-      group: data
-      cancel-in-progress: false
+    outputs:
+      collect: ${{ steps.guard.outputs.collect }}
+      data-commit: ${{ steps.publish.outputs.commit }}
+      run-attempt: ${{ github.run_attempt }}
     env:
       DATA_DIR: ${{ github.workspace }}/.data
     steps:
@@ -72,40 +78,93 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node apps/collector/src/main.ts --out "$DATA_DIR" --step candidates
-      # Today's first data is online two hours before the rest. Its deployment is a run of its own: this job neither
-      # waits for it nor depends on it.
       - name: Publish the partial data
+        id: publish
         if: steps.guard.outputs.collect == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$DATA_DIR" add --all
           git -C "$DATA_DIR" commit --message "data: $(date --utc +%F) (partial)"
           git -C "$DATA_DIR" push origin HEAD:refs/heads/data
-          gh workflow run deploy.yml --ref main
-      - name: Sweep the recent repositories
-        if: steps.guard.outputs.collect == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node apps/collector/src/main.ts --out "$DATA_DIR" --step sweep
-      - name: Publish the complete data
-        if: steps.guard.outputs.collect == 'true'
-        run: |
-          git -C "$DATA_DIR" add --all
-          git -C "$DATA_DIR" commit --message "data: $(date --utc +%F)"
-          git -C "$DATA_DIR" push origin HEAD:refs/heads/data
+          echo "commit=$(git -C "$DATA_DIR" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  deploy:
-    needs: collect
+  # Today's first data is online a few minutes into the run, about half an hour before the rest. No job needs this one,
+  # so its failure stops neither the sweep nor the last deployment.
+  deploy-partial:
+    needs: candidates
+    if: needs.candidates.outputs.collect == 'true'
     permissions:
       contents: read
       packages: read
       pages: write
       id-token: write
     uses: ./.github/workflows/deploy.yml
+    with:
+      # The artifacts of previous attempts stay in the run, and a name can only be used once.
+      artifact-name: github-pages-partial-${{ github.run_attempt }}
+
+  sweep:
+    needs: candidates
+    if: needs.candidates.outputs.collect == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+      packages: read
+    env:
+      DATA_DIR: ${{ github.workspace }}/.data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Restore the partial data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.candidates.outputs.data-commit }}
+          path: .data
+      # "Re-run failed jobs" keeps the candidates of a previous attempt. Without enough time left in their budget, the
+      # sweep would be skipped and the first data would pass for the complete collection of the day.
+      - name: Refuse outdated partial data
+        if: needs.candidates.outputs.run-attempt != github.run_attempt
+        env:
+          DATA_COMMIT: ${{ needs.candidates.outputs.data-commit }}
+        run: |
+          tip=$(git ls-remote origin refs/heads/data | cut -f1)
+          if [ "$tip" != "$DATA_COMMIT" ] ||
+            ! jq -e '(.generatedAt | sub("\\.[0-9]+Z$"; "Z") | fromdate) > now - 3600' "$DATA_DIR/trends.json"; then
+            echo "::error::The partial data is over an hour old or no longer the latest. Use Re-run all jobs instead."
+            exit 1
+          fi
+      - uses: grasdouble/Lufa-CICD/actions/setup-node-pnpm@setup-node-pnpm-v1
+        with:
+          github-token: ${{ github.token }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Sweep the recent repositories
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node apps/collector/src/main.ts --out "$DATA_DIR" --step sweep
+      - name: Publish the complete data
+        run: |
+          git -C "$DATA_DIR" config user.name 'github-actions[bot]'
+          git -C "$DATA_DIR" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$DATA_DIR" add --all
+          git -C "$DATA_DIR" commit --message "data: $(date --utc +%F)"
+          git -C "$DATA_DIR" push origin HEAD:refs/heads/data
+
+  # Also after a skipped collection: the deployment of the day may have failed.
+  deploy:
+    needs: [candidates, sweep]
+    if: >-
+      !cancelled() && needs.candidates.result == 'success' &&
+      (needs.candidates.outputs.collect == 'false' || needs.sweep.result == 'success')
+    permissions:
+      contents: read
+      packages: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      artifact-name: github-pages-${{ github.run_attempt }}
 
   # GitHub disables scheduled workflows after 60 days without repository activity. Independent from the collection, so
   # that a broken collector does not end up disabled as well.
