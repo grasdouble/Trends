@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { Profile, RepositoryCriteria, TrendingRepository, TrendWindow } from '@grasdouble/trends_core';
+import type { Profile, Repository, RepositoryCriteria, TrendWindow } from '@grasdouble/trends_core';
 import { Text } from '@grasdouble/lufa_design-system';
 import { addCriterion, removeCriterion, TREND_WINDOWS } from '@grasdouble/trends_core';
 
@@ -16,12 +16,12 @@ const WINDOW_OPTIONS = TREND_WINDOWS.map((value) => ({ value, label: WINDOW_LABE
 export type ProfileFormProps = {
   profile: Profile;
   /** Undefined until the data is loaded. */
-  trending: readonly TrendingRepository[] | undefined;
+  repositories: readonly Repository[] | undefined;
 };
 
 /** Every change is stored right away. */
-export function ProfileForm({ profile, trending }: ProfileFormProps) {
-  const options = useMemo(() => collectProfileOptions(trending ?? []), [trending]);
+export function ProfileForm({ profile, repositories }: ProfileFormProps) {
+  const options = useMemo(() => collectProfileOptions(repositories ?? []), [repositories]);
   return (
     <div className={styles.form}>
       <section className={styles.section}>
@@ -38,7 +38,7 @@ export function ProfileForm({ profile, trending }: ProfileFormProps) {
           Exclusions
         </Text>
         <Text variant="body-small" color="secondary">
-          Repositories matching any of these never show up in For you nor in All, even if they match your tastes.
+          Repositories matching any of these never show up in For you, All nor Emerging, even if they match your tastes.
         </Text>
         <CriteriaFields group="exclusions" adjective="Excluded" criteria={profile.exclusions} options={options} />
       </section>

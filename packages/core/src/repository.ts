@@ -46,18 +46,38 @@ export type RepositoryDetails = {
   website?: string;
 };
 
-export type TrendingRepository = Repository &
+/** Repository of the data, **Trending** or not. */
+export type CollectedRepository = Repository &
   RepositoryDetails & {
-    trends: Trends;
     /** New stars of each of the last 30 complete days, oldest first. Absent from older data. */
     dailyStars?: number[];
   };
+
+export type TrendingRepository = CollectedRepository & { trends: Trends };
+
+/** How much faster than usual a repository gains stars. */
+export type StarAcceleration = {
+  /** Stars gained over the last 7 complete days. */
+  gain: number;
+  /** Median of the stars gained over each of the weeks before. */
+  usual: number;
+  /** How many times the usual week the last one is. */
+  acceleration: number;
+};
+
+export type EmergingRepository = CollectedRepository & { emerging: StarAcceleration };
 
 /** JSON document published by the collector and read by the web app. */
 export type TrendsData = {
   /** ISO 8601 UTC date-time. Its date is the day of the ranking. */
   generatedAt: string;
+  /** The **Trending** ones, and only them. */
   repositories: TrendingRepository[];
+  /**
+   * The **Emerging** ones. Apart from the others, because they are not all **Trending**: those that are appear in both
+   * lists. Absent from older data.
+   */
+  emerging?: EmergingRepository[];
 };
 
 /** JSON document listing the days whose ranking is published. */

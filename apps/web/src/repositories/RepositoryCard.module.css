@@ -86,6 +86,11 @@
   margin: 0;
 }
 
+/* Keeps the star curve on the line of four measures on most phones. */
+.measures:has(> :nth-child(4)) {
+  column-gap: var(--lufa-semantic-ui-spacing-compact);
+}
+
 .measures dt {
   color: var(--lufa-semantic-ui-text-secondary);
   font-size: var(--lufa-semantic-typography-caption);

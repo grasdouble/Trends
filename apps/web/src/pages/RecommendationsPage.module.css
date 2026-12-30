@@ -6,11 +6,17 @@
   margin-bottom: var(--lufa-semantic-ui-spacing-compact);
 }
 
+/* Emerging has nothing in it without a search nor filters. */
+.toolbar:empty {
+  margin-bottom: 0;
+}
+
 /* Wraps as a whole: the day and Refresh stay on one line. */
 .data {
   display: flex;
   flex: 1 1 18rem;
   gap: var(--lufa-semantic-ui-spacing-compact);
+  min-width: 0;
   max-width: 28rem;
 }
 
@@ -30,13 +36,6 @@
 .notice {
   flex: 1;
   min-width: 0;
-}
-
-.summary {
-  display: flex;
-  gap: var(--lufa-semantic-ui-spacing-compact);
-  align-items: center;
-  margin-bottom: var(--lufa-semantic-ui-spacing-compact);
 }
 
 /* Keeps the buttons of the row of tabs beside each other. */
@@ -64,4 +63,11 @@
   flex-wrap: wrap;
   gap: var(--lufa-semantic-ui-spacing-compact);
   justify-content: center;
+}
+
+/* Next to three tabs. */
+@media (max-width: 23.99rem) {
+  .actions {
+    gap: 0;
+  }
 }

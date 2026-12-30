@@ -1,7 +1,7 @@
-import type { Criterion, RepositoryCriteria, TrendingRepository } from '@grasdouble/trends_core';
+import type { Criterion, Repository, RepositoryCriteria } from '@grasdouble/trends_core';
 
 /** Languages and topics present in the data, most frequent first. */
-export function collectProfileOptions(repositories: readonly TrendingRepository[]): RepositoryCriteria {
+export function collectProfileOptions(repositories: readonly Repository[]): RepositoryCriteria {
   const languages = new Map<string, number>();
   const topics = new Map<string, number>();
   const count = (counts: Map<string, number>, value: string) => counts.set(value, (counts.get(value) ?? 0) + 1);
@@ -19,7 +19,7 @@ function byFrequency(counts: Map<string, number>): string[] {
 /** A filter written as the settings would: one from a link can have another case than the data. */
 export function filterToCriterion(
   { kind, value }: Criterion,
-  repositories: readonly TrendingRepository[] | undefined
+  repositories: readonly Repository[] | undefined
 ): Criterion {
   const key = value.toLowerCase();
   if (kind === 'topics') return { kind, value: key };

@@ -1,4 +1,4 @@
-import type { Repository, RepositoryDetails } from '@grasdouble/trends_core';
+import type { MeasuredRepository } from '@grasdouble/trends_core';
 import { computeFlag, isWebUrl } from '@grasdouble/trends_core';
 
 import type { GitHubClient, GraphQLResult } from './github-client.ts';
@@ -61,7 +61,7 @@ type RepositoryNode = {
 
 export type Metadata = {
   /** By numeric id. */
-  repositories: Map<number, Repository & RepositoryDetails>;
+  repositories: Map<number, MeasuredRepository['repository']>;
   /** Numeric ids of the repositories that are deleted, private or archived. */
   ineligible: Set<number>;
 };
@@ -115,7 +115,7 @@ function indexesOf(errors: NonNullable<GraphQLResult<unknown>['errors']>, errorT
   return new Set(errors.filter(({ type }) => type === errorType).map(({ path }) => path?.[1]));
 }
 
-function toRepository(node: RepositoryNode): Repository & RepositoryDetails {
+function toRepository(node: RepositoryNode): MeasuredRepository['repository'] {
   const flag = computeFlag({
     stars: node.stargazerCount,
     forks: node.forkCount,

@@ -32,6 +32,18 @@ describe('selectPool', () => {
     expect(pool).toEqual([entry(1, 4, now.toISOString())]);
   });
 
+  it('retains Emerging entries before the others, whatever their score, but after the discoveries', () => {
+    const previous = [entry(1, 99), { ...entry(2, 0), isEmerging: true }, entry(3, 50)];
+    expect(ids(selectPool({ discovered: [candidate(8)], previous, now, limit: 2 }))).toEqual([8, 2]);
+    expect(ids(selectPool({ discovered: [candidate(8)], previous, now, limit: 4 }))).toEqual([8, 2, 1, 3]);
+  });
+
+  it('forgets Emerging entries not discovered for more than 30 days too', () => {
+    const kept = { ...entry(1, 0, '2026-11-28T03:00:00.000Z'), isEmerging: true };
+    const forgotten = { ...entry(2, 0, '2026-11-28T02:59:59.999Z'), isEmerging: true };
+    expect(ids(selectPool({ discovered: [], previous: [kept, forgotten], now, limit: 10 }))).toEqual([1]);
+  });
+
   it('forgets entries not discovered for more than 30 days, whatever their score', () => {
     const previous = [entry(1, 1, '2026-11-28T03:00:00.000Z'), entry(2, 99, '2026-11-28T02:59:59.999Z')];
     expect(ids(selectPool({ discovered: [], previous, now, limit: 10 }))).toEqual([1]);

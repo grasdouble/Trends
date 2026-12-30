@@ -1,4 +1,4 @@
-import type { SavedRepository, TrendingRepository } from '@grasdouble/trends_core';
+import type { CollectedRepository, SavedRepository } from '@grasdouble/trends_core';
 import { Badge, Text } from '@grasdouble/lufa_design-system';
 
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
@@ -16,7 +16,7 @@ import styles from './SavedPage.module.css';
 export type SavedPageProps = {
   saved: readonly SavedRepository[];
   /** Undefined until the data is loaded. */
-  currentById: ReadonlyMap<number, TrendingRepository> | undefined;
+  currentById: ReadonlyMap<number, CollectedRepository> | undefined;
   /** Date-time of the current data. */
   collectedAt: string | undefined;
   layout: ListLayout;
@@ -33,7 +33,7 @@ export function SavedPage({ saved, currentById, collectedAt, layout, onLayoutCha
         action={saved.length > 0 && <LayoutButton layout={layout} onChange={onLayoutChange} />}
       />
       {saved.length === 0 ? (
-        <EmptyState title="Nothing saved yet" description="Save a trending repository to find it here later." />
+        <EmptyState title="Nothing saved yet" description="Save a repository to find it here later." />
       ) : (
         <RepositoryList
           label="Saved repositories"
@@ -57,7 +57,8 @@ export function SavedPage({ saved, currentById, collectedAt, layout, onLayoutCha
                   current ? (
                     <div className={styles.note}>
                       <Badge variant="success" size="sm">
-                        Trending now
+                        {/* The data only holds Trending and Emerging ones. */}
+                        {'trends' in current ? 'Trending now' : 'Emerging now'}
                       </Badge>
                       <Text variant="body-small">{change}</Text>
                     </div>

@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
-import type { Filters, RankChange, Repository, Trend, TrendingRepository, TrendWindow } from '@grasdouble/trends_core';
+import type {
+  CollectedRepository,
+  Filters,
+  RankChange,
+  Repository,
+  StarAcceleration,
+  Trend,
+  TrendWindow,
+} from '@grasdouble/trends_core';
 import { Badge, Card, Cluster, Icon, Link, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
 import { isLanguageFiltered, isTopicFiltered, toggleLanguage, toggleTopic } from '@grasdouble/trends_core';
 
 import type { ListLayout } from '../storage/storage.ts';
-import { formatCompact, formatInteger, formatScore, GAIN_LABELS } from '../format.ts';
+import { formatAcceleration, formatCompact, formatInteger, formatScore, GAIN_LABELS } from '../format.ts';
 import { FilterBadge } from './FilterBadge.tsx';
 import { FlagDisclosure, FlagMark } from './FlagReasons.tsx';
 import { OwnerAvatar } from './OwnerAvatar.tsx';
@@ -20,7 +28,7 @@ const MAX_VISIBLE_TOPICS = 6;
 export type RepositoryCardProps = {
   /** Among rows, the card is a single row until the user opens it. */
   layout: ListLayout;
-  repository: Repository & Partial<TrendingRepository>;
+  repository: Repository & Partial<CollectedRepository>;
   /** Rank and trend in the window on display. */
   recommendation?: {
     rank: number;
@@ -29,6 +37,8 @@ export type RepositoryCardProps = {
     /** Absent when there is nothing to compare with. */
     rankChange?: { change: RankChange; since: string };
   };
+  /** Rank and measure among the Emerging repositories. */
+  emerging?: { rank: number; measure: StarAcceleration };
   /**
    * Date-time of the data the repository comes from. Without it, the repository is a snapshot: its figures are out of
    * date and not shown.
@@ -52,6 +62,7 @@ export function RepositoryCard({
   layout,
   repository,
   recommendation,
+  emerging,
   collectedAt,
   website,
   filtering,
@@ -65,11 +76,12 @@ export function RepositoryCard({
   const isRow = layout === 'rows' && !isOpen;
   const hiddenTopics = topics.slice(MAX_VISIBLE_TOPICS);
 
+  const ranking = describeRanking({ recommendation, emerging });
   const className = [
     styles.card,
     layout === 'rows' && styles.listed,
     layout === 'rows' && (isOpen ? styles.open : styles.row),
-    recommendation && styles.ranked,
+    ranking && styles.ranked,
   ]
     .filter(Boolean)
     .join(' ');
@@ -79,10 +91,10 @@ export function RepositoryCard({
     <Card as="article" padding="sm" className={className}>
       <div className={styles.header}>
         <Text as="h2" variant="h6" weight="semibold" className={styles.title}>
-          {recommendation && (
+          {ranking && (
             <span className={styles.rank}>
-              <span>{recommendation.rank}</span>
-              {recommendation.rankChange && <RankChangeMark {...recommendation.rankChange} />}
+              <span>{ranking.rank}</span>
+              {recommendation?.rankChange && <RankChangeMark {...recommendation.rankChange} />}
             </span>
           )}
           <OwnerAvatar fullName={fullName} />
@@ -105,18 +117,19 @@ export function RepositoryCard({
           <div className={styles.summary}>
             {flag && <FlagMark flag={flag} />}
             <span className={styles.language}>{language}</span>
-            {recommendation && (
+            {ranking && (
               <>
                 <span className={styles.rowScore}>
-                  <VisuallyHidden>Trend score </VisuallyHidden>
-                  <span aria-hidden="true" className={styles.scoreLabel}>
-                    Score{' '}
-                  </span>
-                  <strong>{formatScore(recommendation.trend.score)}</strong>
+                  <VisuallyHidden>{ranking.label} </VisuallyHidden>
+                  {recommendation && (
+                    <span aria-hidden="true" className={styles.scoreLabel}>
+                      Score{' '}
+                    </span>
+                  )}
+                  <strong>{ranking.score}</strong>
                 </span>
                 <span className={styles.rowGain}>
-                  <VisuallyHidden>{GAIN_LABELS[recommendation.window]} </VisuallyHidden>+
-                  {formatInteger(recommendation.trend.gain)}
+                  <VisuallyHidden>{GAIN_LABELS[ranking.window]} </VisuallyHidden>+{formatInteger(ranking.gain)}
                 </span>
               </>
             )}
@@ -192,17 +205,25 @@ export function RepositoryCard({
             {collectedAt !== undefined && (
               <div className={styles.figures}>
                 <dl className={styles.measures}>
-                  {recommendation && (
+                  {ranking && (
                     <>
                       <div>
-                        <dt>Trend score</dt>
-                        <dd className={styles.score}>{formatScore(recommendation.trend.score)}</dd>
+                        <dt>{ranking.label}</dt>
+                        <dd className={styles.score}>{ranking.score}</dd>
                       </div>
                       <div>
-                        <dt>{GAIN_LABELS[recommendation.window]}</dt>
-                        <dd>+{formatInteger(recommendation.trend.gain)}</dd>
+                        <dt>{GAIN_LABELS[ranking.window]}</dt>
+                        <dd>+{formatInteger(ranking.gain)}</dd>
                       </div>
                     </>
+                  )}
+                  {emerging && (
+                    <div title="Median of the stars gained in each of up to 8 previous weeks">
+                      <dt>
+                        Usual<VisuallyHidden> week</VisuallyHidden>
+                      </dt>
+                      <dd>{formatCompact(emerging.measure.usual)}</dd>
+                    </div>
                   )}
                   <div>
                     <dt>Total stars</dt>
@@ -210,7 +231,7 @@ export function RepositoryCard({
                   </div>
                 </dl>
                 {dailyStars && dailyStars.length > 0 && (
-                  <StarCurve dailyStars={dailyStars} collectedAt={collectedAt} window={recommendation?.window} />
+                  <StarCurve dailyStars={dailyStars} collectedAt={collectedAt} window={ranking?.window} />
                 )}
               </div>
             )}
@@ -221,4 +242,18 @@ export function RepositoryCard({
       )}
     </Card>
   );
+}
+
+/** What ranks the repository in the view on display, and the window it is measured over. */
+function describeRanking({ recommendation, emerging }: Pick<RepositoryCardProps, 'recommendation' | 'emerging'>) {
+  if (recommendation) {
+    const { rank, trend, window } = recommendation;
+    return { rank, window, label: 'Trend score', score: formatScore(trend.score), gain: trend.gain };
+  }
+  if (emerging) {
+    const { acceleration, gain } = emerging.measure;
+    const score = formatAcceleration(acceleration);
+    return { rank: emerging.rank, window: '7d' as const, label: 'Acceleration', score, gain };
+  }
+  return undefined;
 }

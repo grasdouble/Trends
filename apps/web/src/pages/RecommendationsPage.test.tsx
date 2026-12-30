@@ -456,7 +456,7 @@ describe('links', () => {
     files['days/index.json'] = () => new Promise((resolve) => (release = resolve));
     await open(`#/all?day=${PAST}`);
     expect(cards()).toEqual([]);
-    expect(text()).toContain('Loading the trending repositories');
+    expect(text()).toContain('Loading the repositories');
     await settle(() => release(Response.json({ days: ['2026-12-27', PAST] })));
     expect(cards()).toEqual(['1owner/past']);
 

@@ -21,12 +21,12 @@ A small repository gaining 200 stars therefore ranks above a huge one gaining as
 
 Windows only count complete days: the current day is never included. GitHub's days follow US Pacific time, so a day is complete at 08:00 UTC in winter and 07:00 UTC in summer. Trends counts it from 09:00 UTC.
 
-Two views show the same ranking, always by descending trend score:
+Two views show this ranking, always by descending trend score:
 
 - **All**: every trending repository, minus your excluded languages and topics and the repositories you dismissed.
 - **For you**: the part of All that matches at least one of your preferred languages or topics.
 
-Trends opens on All. Once you add languages or topics to your tastes, it opens on For you.
+Trends opens on All. Once you add languages or topics to your tastes, it opens on For you. A third view, [Emerging](#emerging), has its own rule and never opens by itself.
 
 To narrow a view, search the names, descriptions and topics of its repositories, or tap the languages and topics on the cards. These filters add up and never change your profile by themselves. Tap the name of an active filter to add it to your tastes or to exclude it; excluding also removes the filter, and you can undo it. Each repository keeps the rank it has in the whole view.
 
@@ -36,19 +36,35 @@ Next to its rank, each repository shows how many ranks it gained or lost since t
 
 Each card also shows:
 
-- **Star curve**: the new stars of each of the last 30 complete days, with the days of the window highlighted.
+- **Star curve**: the new stars of each of the last 30 complete days, with the days of the window highlighted, or the last 7 in Emerging.
 - **Facts**: age, license, last push and website, as they were when the data was collected. The website of a [Suspect](#unusual-activity-compared-to-stars) repository is not shown.
 
 Saved and dismissed repositories have them too, as long as they are in the current data. Saved ones then also show how many stars they gained or lost since you saved them.
 
-A button switches between cards and a compact list, with one row per repository showing its rank, language, trend score and stars gained. Tap a row to open its full card. This choice stays on your device.
+A button switches between cards and a compact list, with one row per repository showing its rank, language, trend score (or acceleration in Emerging) and stars gained. Tap a row to open its full card. This choice stays on your device.
 
-On a touch screen, you can also swipe a repository of All or For you, as a card or as a row: to the right to save it, to the left to dismiss it. Its background changes color once you have gone far enough, and a message lets you undo it. Swiping an already saved repository to the right changes nothing. Swipes that start at the edge of the screen are left to your phone.
+On a touch screen, you can also swipe a repository of All, For you or Emerging, as a card or as a row: to the right to save it, to the left to dismiss it. Its background changes color once you have gone far enough, and a message lets you undo it. Swiping an already saved repository to the right changes nothing. Swipes that start at the edge of the screen are left to your phone.
 
-The address of the page holds the view, the window, the past day if any, the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
+The address of the page holds the view, the window and the past day if any (Emerging has neither), the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 
 > [!NOTE]
 > GitHub has no list of every rising repository. Each day the collector measures up to 900 candidates found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs, so some risers can be missed.
+
+## Emerging
+
+Emerging lists small repositories that suddenly gain stars much faster than they usually do, even when they gain too few to be trending. It compares each repository with its own past:
+
+$$\text{Acceleration} = \frac{\text{stars gained in the last 7 complete days}}{\max(\text{usual week},\ 10)}$$
+
+The usual week is the median of the stars gained in each of the 8 weeks before. Only full weeks since the creation of the repository count, so that a young repository with steady stars is not mistaken for an accelerating one. A repository is Emerging when all of these are true:
+
+- It had fewer than 1,000 stars 7 days ago.
+- It was created at least 30 days ago.
+- Its acceleration is at least 2.
+
+The view is sorted by descending acceleration, shown as ×3.1 next to the usual week. It always shows the latest data: it has no window, past days nor rank change. Your exclusions and dismissed repositories apply to it, but your tastes do not. Search, filters and [Suspect](#unusual-activity-compared-to-stars) repositories work as in the other views.
+
+A repository can be both trending and Emerging. One that is only Emerging never appears in All nor For you.
 
 ## Unusual activity compared to stars
 
@@ -59,15 +75,15 @@ Stars usually come with forks, issues, pull requests and watchers. Trends compar
 - **Few watchers**: fewer than 0.5 per 1,000 stars.
 - **New owner**: a personal account created less than 30 days before the repository.
 
-| Level   | Rule                                                                                               | Effect                                                                                      |
-| ------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Suspect | Few forks and at least two other signals                                                           | Hidden from All and For you unless you show only them, README not loaded, website not shown |
-| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                                     |
+| Level   | Rule                                                                                               | Effect                                                                                                |
+| ------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Suspect | Few forks and at least two other signals                                                           | Hidden from All, For you and Emerging unless you show only them, README not loaded, website not shown |
+| Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                                               |
 
-Neither level changes the trend score.
+Neither level changes the trend score nor the acceleration.
 
 > [!IMPORTANT]
-> A level describes public counters. It proves nothing about a repository or its owner, and says nothing about the safety of its code. Honest projects can get one, such as new personal projects or repositories that people read rather than fork. Unusual repositories can also get none, because GitHub no longer shows who starred a repository and the other counters can be inflated too. A saved repository that is no longer trending keeps the level it had when you saved it, and Trends does not show its README.
+> A level describes public counters. It proves nothing about a repository or its owner, and says nothing about the safety of its code. Honest projects can get one, such as new personal projects or repositories that people read rather than fork. Unusual repositories can also get none, because GitHub no longer shows who starred a repository and the other counters can be inflated too. A saved repository that is no longer in the collected data keeps the level it had when you saved it, and Trends does not show its README.
 
 The project vocabulary is defined in the [glossary](GLOSSARY.md).
 
@@ -114,7 +130,7 @@ Without `--limit`, a run measures up to 900 repositories and uses about as many 
 
 | Path                               | Role                                                                                                                    |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [`packages/core`](packages/core)   | Data contract, scoring, ranking and filtering. No network, no DOM                                                       |
+| [`packages/core`](packages/core)   | Data contract, scoring, ranking, Emerging rule and filtering. No network, no DOM                                        |
 | [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json` and `pool.json`. Also publishes the `data` branch for the web app |
 | [`apps/web`](apps/web)             | React app, reads `trends.json`                                                                                          |
 

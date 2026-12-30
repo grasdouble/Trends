@@ -1,4 +1,4 @@
-import type { Criterion, TrendingRepository } from '@grasdouble/trends_core';
+import type { Criterion, Repository } from '@grasdouble/trends_core';
 import { addCriterion, findCriterion, removeCriterion } from '@grasdouble/trends_core';
 
 import type { ToastMessage } from '../ui/Toast.tsx';
@@ -18,7 +18,7 @@ export type ProfileFilterHandler = (action: keyof FilterProfileActions, filter: 
 
 type FilterProfileOptions = {
   /** Where the languages are spelled as they should be; undefined until the data is loaded. */
-  trending: readonly TrendingRepository[] | undefined;
+  repositories: readonly Repository[] | undefined;
   /** Called before a change of the tastes, which a plain `#/` depends on. */
   pinView: () => void;
   removeFilter: (filter: Criterion) => void;
@@ -28,7 +28,7 @@ type FilterProfileOptions = {
 };
 
 export function createFilterProfileActions({
-  trending,
+  repositories,
   pinView,
   removeFilter,
   restoreFilter,
@@ -36,7 +36,7 @@ export function createFilterProfileActions({
 }: FilterProfileOptions): FilterProfileActions {
   return {
     addTaste(filter) {
-      const criterion = filterToCriterion(filter, trending);
+      const criterion = filterToCriterion(filter, repositories);
       pinView();
       updateProfile((profile) => addCriterion(profile, 'tastes', criterion));
       showToast({ text: `Added ${criterion.value} to your tastes` });
@@ -47,7 +47,7 @@ export function createFilterProfileActions({
       showToast({ text: `Removed ${filter.value} from your tastes` });
     },
     exclude(filter) {
-      const criterion = filterToCriterion(filter, trending);
+      const criterion = filterToCriterion(filter, repositories);
       const taste = findCriterion(userStateStore.getSnapshot().userState.profile.tastes, filter);
       removeFilter(filter);
       updateProfile((profile) => addCriterion(removeCriterion(profile, 'tastes', filter), 'exclusions', criterion));

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { StarWeek } from './scoring.ts';
 import { computeTrends, lastCompleteDay, listDailyStars, measureTrend } from './scoring.ts';
-import { HISTORY_WEEKS, TREND_WINDOWS, WINDOW_DAYS } from './window.ts';
+import { HISTORY_WEEKS, TREND_WINDOWS, USUAL_WEEKS, WINDOW_DAYS } from './window.ts';
 
 const week = (sunday: string, days: number[]): StarWeek => ({
   week: Date.parse(`${sunday}T00:00:00Z`) / 1000,
@@ -67,14 +67,20 @@ describe('measureTrend', () => {
     });
   });
 
-  it('covers the longest window with HISTORY_WEEKS weeks whatever the current weekday', () => {
-    const sundays = ['2026-12-27', '2026-12-20', '2026-12-13', '2026-12-06', '2026-11-29', '2026-11-22'];
-    const oneStarPerDay = sundays.slice(0, HISTORY_WEEKS).map((sunday) => week(sunday, [1, 1, 1, 1, 1, 1, 1]));
-    for (let hours = 9; hours < 9 + 7 * 24; hours++) {
+  it('covers every window and usual week with HISTORY_WEEKS weeks whatever the current weekday', () => {
+    const days = (USUAL_WEEKS + 1) * 7;
+    // Every tested time is in the week of the 27th: these are the most recent weeks that GitHub can return.
+    const oneStarPerDay = Array.from({ length: HISTORY_WEEKS }, (_, index) => ({
+      week: Date.parse('2026-12-27T00:00:00Z') / 1000 - index * 7 * 86_400,
+      total: 7,
+      days: [1, 1, 1, 1, 1, 1, 1],
+    }));
+    for (let hours = 0; hours < 7 * 24; hours++) {
       const now = new Date(Date.UTC(2026, 11, 27, hours));
       for (const window of TREND_WINDOWS) {
         expect(measureTrend(10_000, oneStarPerDay, window, now).gain).toBe(WINDOW_DAYS[window]);
       }
+      expect(listDailyStars(oneStarPerDay, now, days)).toEqual(Array(days).fill(1));
     }
   });
 });

@@ -15,6 +15,8 @@ const lastWeek = {
 type FakeRepository = {
   archived?: boolean;
   missing?: boolean;
+  createdAt?: string;
+  stars?: number;
   /** Without activity; the owner is an organization unless its account has a creation date. */
   inactive?: { ownerCreatedAt?: string; hasIssuesEnabled?: boolean };
   history?: () => Response;
@@ -41,12 +43,12 @@ function fakeGitHub(repositories: Record<number, FakeRepository>) {
           nameWithOwner: `owner/${id}`,
           url: `https://github.com/owner/${id}`,
           description: null,
-          stargazerCount: 10_000,
+          stargazerCount: repository.stars ?? 10_000,
           isPrivate: false,
           isArchived: repository.archived ?? false,
           primaryLanguage: null,
           repositoryTopics: { nodes: [] },
-          createdAt: '2026-12-20T00:00:00Z',
+          createdAt: repository.createdAt ?? '2026-12-20T00:00:00Z',
           pushedAt: '2026-12-27T22:00:00Z',
           licenseInfo: { spdxId: 'MIT' },
           homepageUrl: null,
@@ -129,6 +131,45 @@ describe('collect', () => {
       createdOn: '2026-12-20',
       pushedOn: '2026-12-27',
       license: 'MIT',
+    });
+  });
+
+  describe('with an Emerging repository that is not trending', () => {
+    const steady = (perDay: number) => () =>
+      Response.json([{ ...lastWeek, total: perDay * 7, days: Array<number>(7).fill(perDay) }]);
+    const small = { createdAt: '2026-01-01T00:00:00Z', stars: 400 };
+    const previous = {
+      id: 2,
+      nodeId: '2',
+      lastDiscoveredAt: '2026-12-27T03:00:00.000Z',
+      bestScore: 0,
+      isEmerging: true,
+    };
+    const idsNextDay = (pool: PoolEntry[]) =>
+      selectPool({ discovered: [], previous: pool, now, limit: 1 }).map(({ id }) => id);
+
+    it('publishes it apart, and retains it before the trending ones when the pool is full', async () => {
+      const { github, historyRequests } = fakeGitHub({ 1: {}, 2: { ...small, history: steady(5) } });
+      const { trends, pool, counts } = await run(github);
+      expect(historyRequests).toEqual([1, 2]);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1]);
+      expect(trends.emerging).toMatchObject([{ id: 2, emerging: { gain: 35, usual: 0, acceleration: 3.5 } }]);
+      expect(counts).toMatchObject({ trending: 1, emerging: 1 });
+      expect(idsNextDay(JSON.parse(JSON.stringify(pool)) as PoolEntry[])).toEqual([2]);
+    });
+
+    it('drops it once it is no longer Emerging, but not because it could not be measured', async () => {
+      const calm = await run(fakeGitHub({ 1: {}, 2: { ...small, history: steady(1) } }).github, [previous]);
+      expect(idsNextDay(calm.pool)).toEqual([1]);
+      const failed = await run(fakeGitHub({ 1: {}, 2: { ...small, history: failing(404) } }).github, [previous]);
+      expect(idsNextDay(failed.pool)).toEqual([2]);
+    });
+
+    it('does not retain it first when it is Suspect, even if it was not before', async () => {
+      const { github } = fakeGitHub({ 1: {}, 2: { ...small, inactive: {}, history: steady(5) } });
+      const { trends, pool } = await run(github, [previous]);
+      expect(trends.emerging).toMatchObject([{ id: 2, flag: { level: 'suspect' } }]);
+      expect(idsNextDay(pool)).toEqual([1]);
     });
   });
 

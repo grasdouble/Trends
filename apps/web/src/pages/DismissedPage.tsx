@@ -1,4 +1,4 @@
-import type { Repository, TrendingRepository } from '@grasdouble/trends_core';
+import type { CollectedRepository, Repository } from '@grasdouble/trends_core';
 
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { ListLayout } from '../storage/storage.ts';
@@ -13,7 +13,7 @@ import { PageHeader } from './PageHeader.tsx';
 export type DismissedPageProps = {
   dismissed: readonly Repository[];
   /** Undefined until the data is loaded. */
-  currentById: ReadonlyMap<number, TrendingRepository> | undefined;
+  currentById: ReadonlyMap<number, CollectedRepository> | undefined;
   /** Date-time of the current data. */
   collectedAt: string | undefined;
   layout: ListLayout;
@@ -33,13 +33,13 @@ export function DismissedPage({
     <>
       <PageHeader
         title="Dismissed"
-        description="These repositories are never recommended again, unless you restore them."
+        description="These repositories never show up in the views again, unless you restore them."
         action={dismissed.length > 0 && <LayoutButton layout={layout} onChange={onLayoutChange} />}
       />
       {dismissed.length === 0 ? (
         <EmptyState
           title="Nothing dismissed"
-          description="Dismiss a trending repository you are not interested in and it ends up here."
+          description="Dismiss a repository you are not interested in and it ends up here."
         />
       ) : (
         <RepositoryList

@@ -1,4 +1,4 @@
-import type { Trend, TrendingRepository } from './repository.ts';
+import type { Repository, Trend, TrendingRepository } from './repository.ts';
 import type { UserState } from './user-state.ts';
 import type { TrendWindow } from './window.ts';
 import { createMatcher } from './profile.ts';
@@ -34,13 +34,13 @@ export function selectAll(
 }
 
 /** What a view shows unless the user asks for **Suspect** repositories. */
-export function withoutSuspects(recommendations: readonly Recommendation[]): Recommendation[] {
-  return recommendations.filter(({ repository }) => repository.flag?.level !== 'suspect');
+export function withoutSuspects<T extends { repository: Repository }>(view: readonly T[]): T[] {
+  return view.filter(({ repository }) => repository.flag?.level !== 'suspect');
 }
 
 /** What the **Suspect**-only mode shows: the **Suspect** ones, ranking kept. */
-export function onlySuspects(recommendations: readonly Recommendation[]): Recommendation[] {
-  return recommendations.filter(({ repository }) => repository.flag?.level === 'suspect');
+export function onlySuspects<T extends { repository: Repository }>(view: readonly T[]): T[] {
+  return view.filter(({ repository }) => repository.flag?.level === 'suspect');
 }
 
 /** The **For you** view: the part of **All** matching any taste; empty without tastes. */

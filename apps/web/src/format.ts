@@ -32,6 +32,7 @@ const timeFormat = new Intl.DateTimeFormat('en', { timeStyle: 'short' });
 export const formatInteger = (value: number) => integerFormat.format(value);
 export const formatCompact = (value: number) => compactFormat.format(value);
 export const formatScore = (value: number) => scoreFormat.format(value);
+export const formatAcceleration = (value: number) => `×${formatScore(value)}`;
 export const formatDateTime = (date: Date) => dateFormat.format(date);
 export const formatTime = (date: Date) => timeFormat.format(date);
 

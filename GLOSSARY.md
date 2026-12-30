@@ -16,6 +16,14 @@ _Avoid_: Project, package, repo
 The state of a **Repository** whose stars are rising fast relative to its size over a **Window**, above a minimum number of stars gained. It is neither total popularity nor a copy of GitHub's own trending page.
 _Avoid_: Popular, hot, top
 
+**Emerging**:
+The state of a small, established **Repository** that gains stars much faster than it usually does: fewer than 1,000 stars 7 days ago, created at least 30 days ago, and an **Acceleration** of at least 2. It compares the repository with its own past, while **Trending** compares its rise with its size: a repository can be either, both or neither. It is also the name of the view that lists them, minus the ones the **Profile** excludes and the **Dismissed** ones; tastes do not matter there.
+_Avoid_: Trending, rising, promising, breakout
+
+**Acceleration**:
+How many times its usual week a **Repository** gained over the last 7 complete days, used to rank **Emerging** repositories. The usual week is the median of up to 8 weeks before, counting only full weeks since the repository was created, and counts as at least 10 stars.
+_Avoid_: Trend score, growth, velocity
+
 **Window**:
 The period over which a rise in stars is measured: 24 hours, 7 days, 14 days or 1 month. A **Repository** can be **Trending** in one **Window** and not in another.
 _Avoid_: Period, range, timeframe
@@ -29,11 +37,11 @@ The tastes (languages and topics) and exclusions a **User** can declare, and cha
 _Avoid_: Preferences, account
 
 **Filter**:
-A language or topic the **User** picks to narrow **All** or **For you** for a while. Filters add up: a **Repository** must match all of them. Unlike the **Profile**, they are not tastes nor exclusions, and they can be shared in a link. They change neither the **Trend score** nor the rank of what they keep.
+A language or topic the **User** picks to narrow **All**, **For you** or **Emerging** for a while. Filters add up: a **Repository** must match all of them. Unlike the **Profile**, they are not tastes nor exclusions, and they can be shared in a link. They change neither the **Trend score**, the **Acceleration** nor the rank of what they keep.
 _Avoid_: Preference, taste, exclusion, tag
 
 **Suspect**:
-The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All** and **For you** unless the **User** asks to see only the **Suspect** ones, and its **Trend score** does not change.
+The level of a **Repository** whose activity is clearly unusual compared to its stars. It is an estimate, not a judgment on the repository or its owner. It is hidden from **All**, **For you** and **Emerging** unless the **User** asks to see only the **Suspect** ones, and neither its **Trend score** nor its **Acceleration** changes.
 _Avoid_: Fake, bought, fraudulent, spam
 
 **Caution**:
@@ -57,7 +65,7 @@ A **Repository** the **User** keeps in order to come back to it.
 _Avoid_: Bookmarked, favorite, starred
 
 **Dismissed**:
-A **Repository** the **User** rejects. It is never a **Recommendation** again, even if it becomes **Trending**, unless the **User** restores it.
+A **Repository** the **User** rejects. It is never a **Recommendation** again, nor listed in **Emerging**, even if it becomes **Trending** or **Emerging**, unless the **User** restores it.
 _Avoid_: Hidden, ignored, blocked
 
 **All**:

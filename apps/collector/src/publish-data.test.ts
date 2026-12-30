@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { Flag, TrendingRepository, TrendsData } from '@grasdouble/trends_core';
+import type { EmergingRepository, Flag, TrendingRepository, TrendsData } from '@grasdouble/trends_core';
 
 import { publishData } from './publish-data.ts';
 
@@ -164,6 +164,26 @@ it('keeps the daily stars and the details of every day, next to days collected w
   expect((await read('days/2026-12-26.json')).repositories).toEqual([repository(1)]);
   expect((await read('days/2026-12-27.json')).repositories).toEqual([{ ...repository(1), ...details }]);
   expect((await read('trends.json')).repositories).toEqual([{ ...repository(1), ...details, license: 'MIT' }]);
+});
+
+it('keeps the Emerging repositories, with the same latest flags as the others', async () => {
+  const emerging = (id: number, flag?: Flag): EmergingRepository => {
+    const { trends: _, ...rest } = repository(id, flag);
+    return { ...rest, emerging: { gain: 40, usual: 12.5, acceleration: 3.2 } };
+  };
+  await collect(['2026-12-27T09:00:00.000Z', repository(1), repository(2, SUSPECT)]);
+  await commitFile(
+    JSON.stringify({
+      generatedAt: '2026-12-28T09:00:00.000Z',
+      repositories: [repository(2)],
+      emerging: [emerging(1, SUSPECT), emerging(2)],
+    })
+  );
+  await publish();
+  expect(await flagsOf('2026-12-27')).toEqual({ 1: 'suspect', 2: undefined });
+  expect((await read('trends.json')).emerging).toEqual([emerging(1, SUSPECT), emerging(2)]);
+  expect((await read('days/2026-12-28.json')).emerging).toEqual([emerging(1, SUSPECT), emerging(2)]);
+  expect(await read('days/2026-12-27.json')).not.toHaveProperty('emerging');
 });
 
 it.each([

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { TrendingRepository, UserState } from '@grasdouble/trends_core';
+import type { Repository, UserState } from '@grasdouble/trends_core';
 import { Alert, Button, Text, useTheme } from '@grasdouble/lufa_design-system';
 
 import { ImportButton } from '../profile/ImportButton.tsx';
@@ -18,17 +18,17 @@ const COLOR_MODES = [
 
 export type SettingsPageProps = {
   userState: UserState;
-  trending: readonly TrendingRepository[] | undefined;
+  repositories: readonly Repository[] | undefined;
 };
 
-export function SettingsPage({ userState, trending }: SettingsPageProps) {
+export function SettingsPage({ userState, repositories }: SettingsPageProps) {
   const { mode, setMode } = useTheme();
   const [isImported, setIsImported] = useState(false);
 
   return (
     <div className={styles.page}>
       <PageHeader title="Settings" description="Changes are kept as you make them." />
-      <ProfileForm profile={userState.profile} trending={trending} />
+      <ProfileForm profile={userState.profile} repositories={repositories} />
       <section className={styles.section}>
         <Text as="h2" variant="h5" weight="semibold">
           Appearance

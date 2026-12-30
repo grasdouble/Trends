@@ -32,6 +32,7 @@ export type Collected = {
     eligible: number;
     measured: number;
     trending: number;
+    emerging: number;
   };
 };
 
@@ -61,12 +62,17 @@ export async function collect(options: CollectOptions): Promise<Collected> {
     scores.set(id, Math.max(...Object.values(byWindow).map(({ score }) => score)));
   }
 
+  const emergingIds = new Set(trends.emerging?.map(({ id }) => id));
+
   return {
     trends,
-    // Repositories that could not be measured keep their previous score. Suspect ones are the first to leave the pool.
+    // Repositories that could not be measured keep their previous state. Suspect ones are the first to leave the pool.
     pool: eligible.map((entry) => {
       const isSuspect = repositories.get(entry.id)?.flag?.level === 'suspect';
-      return { ...entry, bestScore: isSuspect ? 0 : (scores.get(entry.id) ?? entry.bestScore) };
+      if (isSuspect) return { ...entry, bestScore: 0, isEmerging: undefined };
+      const score = scores.get(entry.id);
+      if (score === undefined) return entry;
+      return { ...entry, bestScore: score, isEmerging: emergingIds.has(entry.id) || undefined };
     }),
     counts: {
       trendingPage: fromTrendingPage.length,
@@ -75,6 +81,7 @@ export async function collect(options: CollectOptions): Promise<Collected> {
       eligible: eligible.length,
       measured: measured.length,
       trending: trends.repositories.length,
+      emerging: trends.emerging?.length ?? 0,
     },
   };
 }

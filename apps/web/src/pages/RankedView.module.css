@@ -1,0 +1,34 @@
+.summary {
+  display: flex;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+  align-items: center;
+  margin-bottom: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  gap: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.buttons:empty {
+  display: none;
+}
+
+/* Large enough for a finger. */
+.buttons > button {
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}
+
+/* A single button stays next to the text, two take a line of their own rather than squeeze it. */
+@media (max-width: 23.99rem) {
+  .summary {
+    flex-wrap: wrap;
+  }
+
+  .text {
+    flex: 1 1 6.5rem;
+  }
+}

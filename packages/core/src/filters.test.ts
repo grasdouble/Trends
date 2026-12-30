@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Filters } from './filters.ts';
-import { narrowRecommendations, NO_FILTERS, toggleLanguage, toggleTopic } from './filters.ts';
+import { narrowView, NO_FILTERS, toggleLanguage, toggleTopic } from './filters.ts';
 import { trendingRepository } from './fixtures.ts';
 import { rankTrending } from './recommendations.ts';
 
@@ -16,9 +16,9 @@ const recommendations = rankTrending(
 );
 
 const ranks = (search: string, filters: Partial<Filters> = {}) =>
-  narrowRecommendations(recommendations, search, { ...NO_FILTERS, ...filters }).map(({ rank }) => rank);
+  narrowView(recommendations, search, { ...NO_FILTERS, ...filters }).map(({ rank }) => rank);
 
-describe('narrowRecommendations', () => {
+describe('narrowView', () => {
   it.each([
     ['the full name', 'acme/rock', [1]],
     ['the name and the description, ignoring case', 'rocket', [1, 2]],

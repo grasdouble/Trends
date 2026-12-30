@@ -8,7 +8,7 @@
 
 .list {
   display: flex;
-  gap: var(--lufa-semantic-ui-spacing-comfortable);
+  gap: var(--lufa-semantic-ui-spacing-compact);
 }
 
 .tab {
@@ -22,6 +22,7 @@
   font: inherit;
   font-size: var(--lufa-semantic-typography-body-large);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -36,4 +37,18 @@
 
 .tab:focus-visible {
   outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+}
+
+/* Leaves room for the control at the end of the row, on the same line. */
+@media (max-width: 23.99rem) {
+  .tab {
+    padding-inline: 0.125rem;
+    font-size: var(--lufa-semantic-typography-body-small);
+  }
+}
+
+@media (min-width: 48rem) {
+  .list {
+    gap: var(--lufa-semantic-ui-spacing-comfortable);
+  }
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { IconName } from '@grasdouble/lufa_design-system';
-import type { Criterion, Filters, Repository, TrendWindow } from '@grasdouble/trends_core';
+import type { CollectedRepository, Criterion, Filters, Repository, TrendWindow } from '@grasdouble/trends_core';
 import { Icon, useTheme } from '@grasdouble/lufa_design-system';
 import { addFilter, hasFilters, hasTastes, removeFilter } from '@grasdouble/trends_core';
 
@@ -21,7 +21,7 @@ import { SavedPage } from './pages/SavedPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { ReadmePanel } from './readme/ReadmePanel.tsx';
 import { createRepositoryActions } from './repositories/repository-actions.ts';
-import { navigate, navigateTyping, redirect, routeHref, trendingHref, useAppLocation } from './routing.ts';
+import { navigate, navigateTyping, redirect, routeHref, trendingHref, useAppLocation, viewOf } from './routing.ts';
 import { shareLink } from './share.ts';
 import { readListLayout, useUserState, writeListLayout } from './storage/storage.ts';
 import { UserStateProblemBanner } from './storage/UserStateProblemBanner.tsx';
@@ -64,18 +64,24 @@ export function App() {
     setToast({ text: REFRESH_MESSAGES[await refresh()] });
   };
 
-  // For you and All are two views of the same page.
-  const page = route === 'for-you' || route === 'all' ? 'home' : route;
+  // The views share the same page.
+  const page = viewOf(route) ? 'home' : route;
   const defaultView = hasTastes(userState.profile) ? 'for-you' : 'all';
-  const view = route === 'for-you' || route === 'all' ? route : defaultView;
+  const view = viewOf(route) ?? defaultView;
   const mainRef = usePageChange(page);
-  const trending = trends.status === 'ready' ? trends.data.repositories : undefined;
+  const latest = trends.status === 'ready' ? trends.data : undefined;
+  /** Trending or not: a repository in both lists comes from the trending ones. */
   const currentById = useMemo(
-    () => trending && new Map(trending.map((repository) => [repository.id, repository])),
-    [trending]
+    () =>
+      latest &&
+      new Map<number, CollectedRepository>(
+        [...(latest.emerging ?? []), ...latest.repositories].map((repository) => [repository.id, repository])
+      ),
+    [latest]
   );
+  const currentRepositories = useMemo(() => currentById && [...currentById.values()], [currentById]);
 
-  const latestGeneratedAt = trends.status === 'ready' ? trends.data.generatedAt : undefined;
+  const latestGeneratedAt = latest?.generatedAt;
   const latestDay = latestGeneratedAt?.slice(0, 10);
   const pastDays = useMemo(() => (latestDay && days ? days.filter((day) => day < latestDay) : []), [days, latestDay]);
   // A link can hold any day, and a refresh can take the one on display out of the list.
@@ -87,24 +93,31 @@ export function App() {
   const displayedStatus = pastDay ? pastDay.ranking.status : trends.status;
   // Most recent first: the one before the day on display. Only downloaded once that day is there.
   const previousDate = pastDays[isDayPublished && query.day !== null ? pastDays.indexOf(query.day) + 1 : 0];
-  const canCompare = page === 'home' && !isDayPending && displayedStatus === 'ready';
+  const canCompare = page === 'home' && view !== 'emerging' && !isDayPending && displayedStatus === 'ready';
   const previousDay = usePastDay(canCompare ? (previousDate ?? null) : null, latestGeneratedAt);
 
   const { defaultWindow } = userState.profile;
-  const trendWindow = query.window ?? defaultWindow;
+  const { trendingLink, lastRanking, changeLastFilters } = useTrendingLink(
+    page === 'home' ? query : null,
+    view === 'emerging',
+    defaultView,
+    defaultWindow
+  );
+  // Emerging has none of its own: the other views get theirs back.
+  const chosen = view === 'emerging' ? lastRanking : query;
+  const trendWindow = chosen.window ?? defaultWindow;
+  const chosenDay =
+    chosen.day !== null && (latestDay === undefined || days === null || pastDays.includes(chosen.day))
+      ? chosen.day
+      : null;
   /** The current page with changes. Says everything it shows, whatever the defaults of whoever opens it. */
   const hrefWith = ({ view: newView = view, ...change }: TrendingChange) =>
     trendingHref(newView, {
       ...query,
       window: trendWindow,
-      day: isDayPending || isDayPublished ? query.day : null,
+      day: chosenDay,
       ...change,
     });
-  const { trendingLink, changeLastFilters } = useTrendingLink(
-    page === 'home' ? query : null,
-    defaultView,
-    defaultWindow
-  );
 
   /** Changing the tastes can change the view that a plain `#/` opens, but not the one on screen. */
   const pinView = () => {
@@ -126,7 +139,7 @@ export function App() {
   });
   const changeProfileFromFilter: ProfileFilterHandler = (action, filter) =>
     createFilterProfileActions({
-      trending,
+      repositories: currentRepositories,
       pinView,
       removeFilter: (filter) => navigate(hrefWith({ filters: removeFilter(query.filters, filter) })),
       restoreFilter: (filter) => restoreFilterRef.current(filter),
@@ -182,7 +195,12 @@ export function App() {
             isRefreshing={isRefreshing}
             onShareView={(url) =>
               void shareLink(
-                { title: 'Trending repositories', url, subject: 'this view', fallbackHint: 'Try again in a browser.' },
+                {
+                  title: view === 'emerging' ? 'Emerging repositories' : 'Trending repositories',
+                  url,
+                  subject: 'this view',
+                  fallbackHint: 'Try again in a browser.',
+                },
                 setToast
               )
             }
@@ -213,7 +231,7 @@ export function App() {
             actions={actions}
           />
         )}
-        {route === 'settings' && <SettingsPage userState={userState} trending={trending} />}
+        {route === 'settings' && <SettingsPage userState={userState} repositories={currentRepositories} />}
       </main>
       <Toast message={toast} onClose={closeToast} />
       {readmeRepository && (
@@ -230,19 +248,36 @@ export function App() {
 /**
  * Link of the Trending page in the navigation: keeps what it showed when the user comes back from another page.
  * @param query `null` on the other pages
+ * @param isEmerging whether the query is the one of Emerging, which leaves the last window and day as they were
  */
-function useTrendingLink(query: TrendingQuery | null, defaultView: View, defaultWindow: TrendWindow) {
-  const [last, setLast] = useState<{ query: TrendingQuery | null; window: TrendWindow | null }>({
-    query: null,
-    window: null,
-  });
-  if (query && query !== last.query) {
-    // The default window is not a choice: changing it in the settings must have an effect.
-    setLast({ query, window: query.window === defaultWindow ? null : query.window });
+function useTrendingLink(
+  query: TrendingQuery | null,
+  isEmerging: boolean,
+  defaultView: View,
+  defaultWindow: TrendWindow
+) {
+  const [last, setLast] = useState<{
+    /** What it was last updated from. */
+    source: TrendingQuery | null;
+    isEmerging: boolean;
+    query: TrendingQuery | null;
+    window: TrendWindow | null;
+  }>({ source: null, isEmerging, query: null, window: null });
+  if (query && (query !== last.source || isEmerging !== last.isEmerging)) {
+    setLast({
+      source: query,
+      isEmerging,
+      ...(isEmerging
+        ? { query: { ...query, day: last.query?.day ?? null }, window: last.window }
+        : // The default window is not a choice: changing it in the settings must have an effect.
+          { query, window: query.window === defaultWindow ? null : query.window }),
+    });
   }
   const changeLastFilters = (change: (filters: Filters) => Filters) =>
     setLast((current) =>
-      current.query ? { ...current, query: { ...current.query, filters: change(current.query.filters) } } : current
+      current.query
+        ? { ...current, source: null, query: { ...current.query, filters: change(current.query.filters) } }
+        : current
     );
   const isPlain =
     !last.query || (!last.window && !last.query.day && !last.query.search && !hasFilters(last.query.filters));
@@ -251,6 +286,7 @@ function useTrendingLink(query: TrendingQuery | null, defaultView: View, default
       !last.query || isPlain
         ? routeHref('home')
         : trendingHref(defaultView, { ...last.query, window: last.window ?? defaultWindow }),
+    lastRanking: { window: last.window, day: last.query?.day ?? null },
     changeLastFilters,
   };
 }

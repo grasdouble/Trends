@@ -13,7 +13,7 @@ export type StarWeek = {
 
 export type TrendMeasure = Trend & { starsAtStart: number };
 
-const DAY_SECONDS = 86_400;
+export const DAY_SECONDS = 86_400;
 /**
  * GitHub does not document when its days end. As measured in December 2026 they are US Pacific days: the one named
  * after a date ends the next day at 08:00 UTC in winter and 07:00 UTC in summer. This covers both, plus an hour.
@@ -22,7 +22,7 @@ const DAY_CLOSED_AFTER_SECONDS = 9 * 3_600;
 const MIN_SCORED_STARS = 100;
 
 /** Unix seconds of the first day not closed yet. */
-function completeDaysEnd(now: Date): number {
+export function completeDaysEnd(now: Date): number {
   return Math.floor((now.getTime() / 1000 - DAY_CLOSED_AFTER_SECONDS) / DAY_SECONDS) * DAY_SECONDS;
 }
 
@@ -31,9 +31,9 @@ export function lastCompleteDay(now: Date): string {
   return new Date((completeDaysEnd(now) - DAY_SECONDS) * 1000).toISOString().slice(0, 10);
 }
 
-/** New stars of each complete day of the longest window, oldest first. */
-export function listDailyStars(history: readonly StarWeek[], now: Date): number[] {
-  const dailyStars = Array.from({ length: WINDOW_DAYS['30d'] }, () => 0);
+/** New stars of each of the last complete days, oldest first: those of the longest window unless told otherwise. */
+export function listDailyStars(history: readonly StarWeek[], now: Date, length: number = WINDOW_DAYS['30d']): number[] {
+  const dailyStars = Array.from({ length }, () => 0);
   const start = completeDaysEnd(now) - dailyStars.length * DAY_SECONDS;
   for (const { week, days } of history) {
     for (const [index, stars] of days.entries()) {

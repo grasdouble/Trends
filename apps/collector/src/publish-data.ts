@@ -110,8 +110,8 @@ function selectDays(runs: Iterable<TrendsData>, days: number): TrendsData[] {
 /** Gives each repository, on every day, the flag or absence of flag of the most recent day it appears in. */
 function applyLatestFlags(rankings: readonly TrendsData[]) {
   const latestFlags = new Map<number, TrendsData['repositories'][number]['flag']>();
-  for (const { repositories } of rankings) {
-    for (const repository of repositories) {
+  for (const { repositories, emerging = [] } of rankings) {
+    for (const repository of [...repositories, ...emerging]) {
       if (!latestFlags.has(repository.id)) latestFlags.set(repository.id, repository.flag);
       const flag = latestFlags.get(repository.id);
       if (flag) repository.flag = flag;

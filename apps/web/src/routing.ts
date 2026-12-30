@@ -3,13 +3,17 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { Filters, TrendWindow } from '@grasdouble/trends_core';
 import { isDay, isTopicFiltered, NO_FILTERS, TREND_WINDOWS } from '@grasdouble/trends_core';
 
+const VIEWS = ['for-you', 'all', 'emerging'] as const;
 /** `home` shows For you or All, depending on the tastes of the user. */
-const ROUTES = ['home', 'for-you', 'all', 'saved', 'dismissed', 'settings'] as const;
+const ROUTES = ['home', ...VIEWS, 'saved', 'dismissed', 'settings'] as const;
 
 export type Route = (typeof ROUTES)[number];
-export type View = 'for-you' | 'all';
+export type View = (typeof VIEWS)[number];
 
-/** What the trending page shows, besides its view. Never anything personal: it is meant to be shared. */
+/**
+ * What the trending page shows, besides its view. Never anything personal: it is meant to be shared. Emerging has
+ * neither window nor day.
+ */
 export type TrendingQuery = {
   /** Null for the default window of the user. */
   window: TrendWindow | null;
@@ -26,14 +30,19 @@ export const EMPTY_QUERY: TrendingQuery = { window: null, day: null, search: '',
 /** Browsers limit how often the URL can change: typing only writes it after a pause. */
 const TYPING_PAUSE_MS = 300;
 
+/** The view that a route asks for; undefined for the other pages and for `home`, which has no view of its own. */
+export function viewOf(route: Route): View | undefined {
+  return VIEWS.find((view) => view === route);
+}
+
 export function routeHref(route: Route): string {
   return route === 'home' ? '#/' : `#/${route}`;
 }
 
 export function trendingHref(view: View, { window, day, search, filters }: TrendingQuery): string {
   const parameters = new URLSearchParams();
-  if (window) parameters.set('window', window);
-  if (day) parameters.set('day', day);
+  if (window && view !== 'emerging') parameters.set('window', window);
+  if (day && view !== 'emerging') parameters.set('day', day);
   if (search) parameters.set('search', search);
   if (filters.language !== null) parameters.set('language', filters.language);
   for (const topic of filters.topics) parameters.append('topic', topic);
@@ -45,10 +54,13 @@ export function parseHash(hash: string): AppLocation {
   const queryStart = hash.indexOf('?');
   const path = queryStart === -1 ? hash : hash.slice(0, queryStart);
   const route = ROUTES.find((candidate) => routeHref(candidate) === path) ?? 'home';
-  const isTrending = route === 'home' || route === 'for-you' || route === 'all';
-  if (queryStart === -1 || !isTrending) return { route, query: EMPTY_QUERY };
+  if (queryStart === -1 || (route !== 'home' && !viewOf(route))) return { route, query: EMPTY_QUERY };
 
   const parameters = new URLSearchParams(hash.slice(queryStart));
+  if (route === 'emerging') {
+    parameters.delete('window');
+    parameters.delete('day');
+  }
   const day = parameters.get('day');
   const language = parameters.get('language')?.trim() ?? '';
   const topics: string[] = [];

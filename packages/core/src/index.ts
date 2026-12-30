@@ -1,10 +1,13 @@
 export { GAIN_FLOORS, HISTORY_WEEKS, TREND_WINDOWS, WINDOW_DAYS, type TrendWindow } from './window.ts';
 export { isDay } from './day.ts';
 export type {
+  CollectedRepository,
   DayIndex,
+  EmergingRepository,
   Repository,
   RepositoryDetails,
   SavedRepository,
+  StarAcceleration,
   Trend,
   TrendingRepository,
   Trends,
@@ -16,14 +19,15 @@ export {
   hasFilters,
   isLanguageFiltered,
   isTopicFiltered,
-  narrowRecommendations,
+  narrowView,
   NO_FILTERS,
   removeFilter,
   toggleLanguage,
   toggleTopic,
   type Filters,
-  type RankedRecommendation,
+  type Ranked,
 } from './filters.ts';
+export { computeAcceleration, selectEmerging } from './emerging.ts';
 export { createRankComparer, type RankChange } from './rank-change.ts';
 export {
   computeTrends,
