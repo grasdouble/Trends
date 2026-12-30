@@ -39,6 +39,13 @@ export const formatTime = (date: Date) => timeFormat.format(date);
 export const formatDay = (day: string, length: 'medium' | 'short' = 'medium') =>
   (length === 'short' ? shortDayFormat : dayFormat).format(new Date(day));
 
+/** The day it is for the user, as `YYYY-MM-DD`. */
+export function currentDay(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 const DAY_MS = 86_400_000;
 const ageFormat = new Intl.RelativeTimeFormat('en');
 

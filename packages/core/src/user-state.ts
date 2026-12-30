@@ -1,7 +1,8 @@
 import type { Flag, FlagLevel, FlagReason } from './flag.ts';
 import type { Profile, RepositoryCriteria } from './profile.ts';
-import type { Repository } from './repository.ts';
+import type { Repository, SavedRepository } from './repository.ts';
 import type { TrendWindow } from './window.ts';
+import { isDay } from './day.ts';
 import { FLAG_LEVELS, FLAG_REASONS } from './flag.ts';
 import { DEFAULT_PROFILE } from './profile.ts';
 import { TREND_WINDOWS } from './window.ts';
@@ -9,7 +10,7 @@ import { TREND_WINDOWS } from './window.ts';
 export type UserState = {
   profile: Profile;
   /** Snapshots, most recently saved first. */
-  saved: Repository[];
+  saved: SavedRepository[];
   /** Snapshots, most recently dismissed first. */
   dismissed: Repository[];
 };
@@ -26,8 +27,19 @@ export function createUserState(): UserState {
   return { profile: DEFAULT_PROFILE, saved: [], dismissed: [] };
 }
 
-export function saveRepository(state: UserState, repository: Repository): UserState {
-  return { ...state, saved: [toSnapshot(repository), ...without(state.saved, repository.id)] };
+/**
+ * Changes nothing when the repository is already saved: the stars it had then are what its progress is measured from.
+ * @param savedOn see `SavedRepository`
+ */
+export function saveRepository(state: UserState, repository: Repository, savedOn?: string): UserState {
+  if (state.saved.some(({ id }) => id === repository.id)) return state;
+  return { ...state, saved: [{ ...toSnapshot(repository), ...(savedOn && { savedOn }) }, ...state.saved] };
+}
+
+/** Puts back what `unsaveRepository` removed, as it was stored and where it was, unless it has been saved again since. */
+export function undoUnsave(state: UserState, entry: SavedRepository, index: number): UserState {
+  if (state.saved.some(({ id }) => id === entry.id)) return state;
+  return { ...state, saved: state.saved.toSpliced(index, 0, entry) };
 }
 
 export function unsaveRepository(state: UserState, id: number): UserState {
@@ -58,12 +70,12 @@ export function importUserState(json: string): UserState {
   if (root.version !== USER_STATE_VERSION) fail('version', String(USER_STATE_VERSION));
   return {
     profile: readProfile(root.profile, 'profile'),
-    saved: readRepositories(root.saved, 'saved'),
-    dismissed: readRepositories(root.dismissed, 'dismissed'),
+    saved: readRepositories(root.saved, 'saved', readSavedRepository),
+    dismissed: readRepositories(root.dismissed, 'dismissed', readRepository),
   };
 }
 
-function without(repositories: Repository[], id: number): Repository[] {
+function without<T extends Repository>(repositories: T[], id: number): T[] {
   return repositories.filter((repository) => repository.id !== id);
 }
 
@@ -115,8 +127,12 @@ function readProfile(value: unknown, path: string): Profile {
   };
 }
 
-function readRepositories(value: unknown, path: string): Repository[] {
-  const repositories = readArray(value, path, readRepository);
+function readRepositories<T extends Repository>(
+  value: unknown,
+  path: string,
+  readItem: (item: unknown, path: string) => T
+): T[] {
+  const repositories = readArray(value, path, readItem);
   if (new Set(repositories.map(({ id }) => id)).size !== repositories.length) fail(path, 'unique repository ids');
   return repositories;
 }
@@ -131,6 +147,14 @@ function readFlag(value: unknown, path: string): Flag {
 function readFlagReason(value: unknown, path: string): FlagReason {
   if (!FLAG_REASONS.includes(value as FlagReason)) fail(path, `one of ${FLAG_REASONS.join(', ')}`);
   return value as FlagReason;
+}
+
+function readSavedRepository(value: unknown, path: string): SavedRepository {
+  const repository = readRepository(value, path);
+  const { savedOn } = value as Record<string, unknown>;
+  if (savedOn === undefined) return repository;
+  if (typeof savedOn !== 'string' || !isDay(savedOn)) fail(`${path}.savedOn`, 'a day as YYYY-MM-DD');
+  return { ...repository, savedOn };
 }
 
 function readRepository(value: unknown, path: string): Repository {

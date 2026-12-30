@@ -17,6 +17,14 @@ export type Repository = {
   flag?: Flag;
 };
 
+export type SavedRepository = Repository & {
+  /**
+   * Day from which its stars are compared, as `YYYY-MM-DD`: the one it was saved, or the past day whose stars were saved
+   * because the current data did not have it. Absent from what was saved before this date existed.
+   */
+  savedOn?: string;
+};
+
 export type Trend = {
   /** Stars gained over the window. */
   gain: number;

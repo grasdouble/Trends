@@ -1,6 +1,8 @@
 import type { Repository, TrendingRepository } from '@grasdouble/trends_core';
 
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
+import type { ListLayout } from '../storage/storage.ts';
+import { LayoutButton } from '../repositories/LayoutButton.tsx';
 import { NotCollectedNote } from '../repositories/NotCollectedNote.tsx';
 import { ReadmeButton, RemovalButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
@@ -14,15 +16,25 @@ export type DismissedPageProps = {
   currentById: ReadonlyMap<number, TrendingRepository> | undefined;
   /** Date-time of the current data. */
   collectedAt: string | undefined;
+  layout: ListLayout;
+  onLayoutChange: (layout: ListLayout) => void;
   actions: RepositoryActions;
 };
 
-export function DismissedPage({ dismissed, currentById, collectedAt, actions }: DismissedPageProps) {
+export function DismissedPage({
+  dismissed,
+  currentById,
+  collectedAt,
+  layout,
+  onLayoutChange,
+  actions,
+}: DismissedPageProps) {
   return (
     <>
       <PageHeader
         title="Dismissed"
         description="These repositories are never recommended again, unless you restore them."
+        action={dismissed.length > 0 && <LayoutButton layout={layout} onChange={onLayoutChange} />}
       />
       {dismissed.length === 0 ? (
         <EmptyState
@@ -30,12 +42,18 @@ export function DismissedPage({ dismissed, currentById, collectedAt, actions }: 
           description="Dismiss a trending repository you are not interested in and it ends up here."
         />
       ) : (
-        <RepositoryList label="Dismissed repositories" items={dismissed} getRepository={(repository) => repository}>
+        <RepositoryList
+          label="Dismissed repositories"
+          layout={layout}
+          items={dismissed}
+          getRepository={(repository) => repository}
+        >
           {(snapshot) => {
             const current = currentById?.get(snapshot.id);
             const repository = current ?? snapshot;
             return (
               <RepositoryCard
+                layout={layout}
                 repository={repository}
                 collectedAt={current && collectedAt}
                 website={current?.website}

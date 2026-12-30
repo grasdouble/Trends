@@ -1,0 +1,6 @@
+/* Large enough for a finger. */
+.button {
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}

@@ -25,3 +25,9 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Tall enough for a finger. */
+.undo {
+  flex: none;
+  min-height: 2.5rem;
+}

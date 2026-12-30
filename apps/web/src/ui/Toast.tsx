@@ -1,14 +1,17 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { Button } from '@grasdouble/lufa_design-system';
 
 import styles from './Toast.module.css';
 
 const DURATION_MS = 7_000;
+const LONG_DURATION_MS = 20_000;
 
 export type ToastMessage = {
   text: string;
   onUndo?: () => void;
+  /** For an action whose control is gone: Undo gets the focus in its place, and the message stays longer. */
+  takesFocus?: boolean;
 };
 
 export type ToastProps = {
@@ -19,23 +22,42 @@ export type ToastProps = {
 
 /** Always rendered, so that its live region announces messages. To be replaced by https://github.com/grasdouble/Lufa-Design-System/issues/131 */
 export function Toast({ message, onClose }: ToastProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const textId = useId();
   const onUndo = message?.onUndo;
+
   useEffect(() => {
     if (!message) return;
-    const timer = setTimeout(onClose, DURATION_MS);
-    return () => clearTimeout(timer);
+    if (message.takesFocus) undoRef.current?.focus({ preventScroll: true });
+    const timer = setInterval(
+      () => {
+        // Not while the user is on it.
+        if (ref.current?.querySelector(':hover, :focus-visible')) return;
+        leaveFocus(ref.current);
+        onClose();
+      },
+      message.takesFocus ? LONG_DURATION_MS : DURATION_MS
+    );
+    return () => clearInterval(timer);
   }, [message, onClose]);
 
   return (
-    <div role="status" className={styles.region}>
+    <div ref={ref} role="status" className={styles.region}>
       {message && (
         <div className={styles.toast}>
-          <span className={styles.text}>{message.text}</span>
+          <span id={textId} className={styles.text}>
+            {message.text}
+          </span>
           {onUndo && (
             <Button
+              ref={undoRef}
               appearance="ghost"
               size="sm"
+              aria-describedby={textId}
+              className={styles.undo}
               onClick={() => {
+                leaveFocus(ref.current);
                 onUndo();
                 onClose();
               }}
@@ -47,4 +69,9 @@ export function Toast({ message, onClose }: ToastProps) {
       )}
     </div>
   );
+}
+
+/** The button is about to disappear: the focus must not go back to the top of the document. */
+function leaveFocus(region: HTMLElement | null) {
+  if (region?.contains(document.activeElement)) document.querySelector('main')?.focus({ preventScroll: true });
 }

@@ -1,6 +1,7 @@
 import type { Flag, FlagLevel, FlagReason } from '@grasdouble/trends_core';
 import { Accordion, Alert, Icon, Stack } from '@grasdouble/lufa_design-system';
 
+import { WarningTriangleIcon } from '../ui/WarningTriangleIcon.tsx';
 import styles from './FlagReasons.module.css';
 
 const LEVEL_LABELS: Readonly<Record<FlagLevel, string>> = { suspect: 'Suspect', caution: 'Caution' };
@@ -21,6 +22,11 @@ export function FlagDisclosure({ flag }: { flag: Flag }) {
   );
 }
 
+/** Where there is no room for words. */
+export function FlagMark({ flag: { level } }: { flag: Flag }) {
+  return <LevelIcon level={level} size="xs" title={LEVEL_LABELS[level]} />;
+}
+
 export function FlagAlert({ flag }: { flag: Flag }) {
   return (
     <Alert variant="warning">
@@ -35,10 +41,19 @@ export function FlagAlert({ flag }: { flag: Flag }) {
   );
 }
 
+/** A shape for each level: the color alone would not tell them apart. */
+function LevelIcon({ level, size, title }: { level: FlagLevel; size: 'xs' | 'sm'; title: string }) {
+  return level === 'suspect' ? (
+    <WarningTriangleIcon size={size} title={title} />
+  ) : (
+    <Icon name="alert-circle" size={size} color="warning" title={title} />
+  );
+}
+
 function FlagSummary({ flag }: { flag: Flag }) {
   return (
     <span className={styles.summary}>
-      <Icon name="alert-circle" size="sm" color={flag.level === 'suspect' ? 'error' : 'warning'} title="Warning" />
+      <LevelIcon level={flag.level} size="sm" title="Warning" />
       {LEVEL_LABELS[flag.level]}: unusual activity compared to stars
     </span>
   );

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
 import type { Filters, TrendWindow } from '@grasdouble/trends_core';
-import { isTopicFiltered, NO_FILTERS, TREND_WINDOWS } from '@grasdouble/trends_core';
+import { isDay, isTopicFiltered, NO_FILTERS, TREND_WINDOWS } from '@grasdouble/trends_core';
 
 /** `home` shows For you or All, depending on the tastes of the user. */
 const ROUTES = ['home', 'for-you', 'all', 'saved', 'dismissed', 'settings'] as const;
@@ -65,13 +65,6 @@ export function parseHash(hash: string): AppLocation {
       filters: { language: language === '' ? null : language, topics },
     },
   };
-}
-
-function isDay(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const time = Date.parse(value);
-  // Some browsers turn February 30 into March 2.
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
 const listeners = new Set<() => void>();

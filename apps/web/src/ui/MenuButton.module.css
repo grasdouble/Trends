@@ -1,0 +1,44 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--lufa-semantic-ui-spacing-tight));
+  left: 0;
+  z-index: var(--lufa-semantic-z-index-dropdown);
+  display: grid;
+  padding-block: var(--lufa-semantic-ui-spacing-tight);
+  border: 1px solid var(--lufa-semantic-ui-border-strong);
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  background: var(--lufa-semantic-ui-background-surface-default);
+  box-shadow: var(--lufa-semantic-ui-shadow-large);
+}
+
+/* Tall enough for a finger. */
+.item {
+  min-height: 2.75rem;
+  padding-inline: var(--lufa-semantic-ui-spacing-default);
+  /* The navigation covers the bottom of the page on mobile. */
+  scroll-margin-block: calc(var(--bottom-bar-height, 0px) + var(--lufa-semantic-ui-spacing-default));
+  border: 0;
+  background: none;
+  color: var(--lufa-semantic-ui-text-primary);
+  font: inherit;
+  font-size: var(--lufa-semantic-typography-body-default);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus {
+  background: var(--lufa-semantic-ui-background-surface-active);
+}
+
+.item:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: calc(-1 * var(--lufa-component-shared-focus-outline-width));
+}

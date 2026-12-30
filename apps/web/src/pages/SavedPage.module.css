@@ -1,0 +1,6 @@
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lufa-semantic-ui-spacing-tight) var(--lufa-semantic-ui-spacing-compact);
+  align-items: center;
+}

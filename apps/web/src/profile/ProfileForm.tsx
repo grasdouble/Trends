@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 
 import type { Profile, RepositoryCriteria, TrendingRepository, TrendWindow } from '@grasdouble/trends_core';
 import { Text } from '@grasdouble/lufa_design-system';
-import { TREND_WINDOWS } from '@grasdouble/trends_core';
+import { addCriterion, removeCriterion, TREND_WINDOWS } from '@grasdouble/trends_core';
 
 import { WINDOW_LABELS } from '../format.ts';
-import { userStateStore } from '../storage/storage.ts';
+import { updateProfile } from '../storage/storage.ts';
 import { MultiSelect } from '../ui/MultiSelect.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { collectProfileOptions, toLanguage, toTopic } from './profile-options.ts';
@@ -79,8 +79,8 @@ function CriteriaFields({ group, adjective, criteria, options }: CriteriaFieldsP
         selected={criteria.languages}
         emptyText="Type a language to add it"
         toCustomValue={toLanguage}
-        onAdd={(language) => addCriterion(group, 'languages', language)}
-        onRemove={(language) => removeCriterion(group, 'languages', language)}
+        onAdd={(value) => updateProfile((profile) => addCriterion(profile, group, { kind: 'languages', value }))}
+        onRemove={(value) => updateProfile((profile) => removeCriterion(profile, group, { kind: 'languages', value }))}
       />
       <MultiSelect
         label={`${adjective} topics`}
@@ -89,32 +89,13 @@ function CriteriaFields({ group, adjective, criteria, options }: CriteriaFieldsP
         selected={criteria.topics}
         emptyText="Type a topic to add it"
         toCustomValue={toTopic}
-        onAdd={(topic) => addCriterion(group, 'topics', topic)}
-        onRemove={(topic) => removeCriterion(group, 'topics', topic)}
+        onAdd={(value) => updateProfile((profile) => addCriterion(profile, group, { kind: 'topics', value }))}
+        onRemove={(value) => updateProfile((profile) => removeCriterion(profile, group, { kind: 'topics', value }))}
       />
     </>
   );
 }
 
 function setDefaultWindow(defaultWindow: TrendWindow) {
-  userStateStore.update((state) => ({ ...state, profile: { ...state.profile, defaultWindow } }));
-}
-
-function addCriterion(group: CriteriaFieldsProps['group'], kind: keyof RepositoryCriteria, value: string) {
-  changeCriteria(group, kind, (values) => (values.includes(value) ? values : [...values, value]));
-}
-
-function removeCriterion(group: CriteriaFieldsProps['group'], kind: keyof RepositoryCriteria, value: string) {
-  changeCriteria(group, kind, (values) => values.filter((candidate) => candidate !== value));
-}
-
-function changeCriteria(
-  group: CriteriaFieldsProps['group'],
-  kind: keyof RepositoryCriteria,
-  change: (values: string[]) => string[]
-) {
-  userStateStore.update((state) => {
-    const criteria = state.profile[group];
-    return { ...state, profile: { ...state.profile, [group]: { ...criteria, [kind]: change(criteria[kind]) } } };
-  });
+  updateProfile((profile) => ({ ...profile, defaultWindow }));
 }

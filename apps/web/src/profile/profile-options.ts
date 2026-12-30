@@ -1,4 +1,4 @@
-import type { RepositoryCriteria, TrendingRepository } from '@grasdouble/trends_core';
+import type { Criterion, RepositoryCriteria, TrendingRepository } from '@grasdouble/trends_core';
 
 /** Languages and topics present in the data, most frequent first. */
 export function collectProfileOptions(repositories: readonly TrendingRepository[]): RepositoryCriteria {
@@ -14,6 +14,17 @@ export function collectProfileOptions(repositories: readonly TrendingRepository[
 
 function byFrequency(counts: Map<string, number>): string[] {
   return [...counts].sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b)).map(([value]) => value);
+}
+
+/** A filter written as the settings would: one from a link can have another case than the data. */
+export function filterToCriterion(
+  { kind, value }: Criterion,
+  repositories: readonly TrendingRepository[] | undefined
+): Criterion {
+  const key = value.toLowerCase();
+  if (kind === 'topics') return { kind, value: key };
+  const known = repositories?.find(({ language }) => language?.toLowerCase() === key)?.language;
+  return { kind, value: known ?? toLanguage(value) };
 }
 
 /** Languages have no restricted alphabet: `C++`, `Jupyter Notebook`. */

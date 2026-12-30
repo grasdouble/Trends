@@ -1,3 +1,4 @@
+import type { Criterion } from './profile.ts';
 import type { Recommendation } from './recommendations.ts';
 
 /** Languages and topics narrowing a view for a while; they never touch the **Profile**. */
@@ -38,6 +39,18 @@ export function toggleTopic(filters: Filters, topic: string): Filters {
     ? filters.topics.filter((candidate) => !isSame(candidate, topic))
     : [...filters.topics, topic];
   return { ...filters, topics };
+}
+
+/** Leaves the filters as they are when it is already one of them, or when another language is: there is only one. */
+export function addFilter(filters: Filters, { kind, value }: Criterion): Filters {
+  if (kind === 'languages') return filters.language === null ? { ...filters, language: value } : filters;
+  return isTopicFiltered(filters, value) ? filters : { ...filters, topics: [...filters.topics, value] };
+}
+
+export function removeFilter(filters: Filters, { kind, value }: Criterion): Filters {
+  return kind === 'languages'
+    ? { ...filters, language: null }
+    : { ...filters, topics: filters.topics.filter((topic) => !isSame(topic, value)) };
 }
 
 /**

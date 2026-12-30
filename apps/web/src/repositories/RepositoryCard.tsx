@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 
 import type { Filters, RankChange, Repository, Trend, TrendingRepository, TrendWindow } from '@grasdouble/trends_core';
-import { Badge, Card, Cluster, Icon, Link, Text } from '@grasdouble/lufa_design-system';
+import { Badge, Card, Cluster, Icon, Link, Text, VisuallyHidden } from '@grasdouble/lufa_design-system';
 import { isLanguageFiltered, isTopicFiltered, toggleLanguage, toggleTopic } from '@grasdouble/trends_core';
 
+import type { ListLayout } from '../storage/storage.ts';
 import { formatCompact, formatInteger, formatScore, GAIN_LABELS } from '../format.ts';
 import { FilterBadge } from './FilterBadge.tsx';
-import { FlagDisclosure } from './FlagReasons.tsx';
+import { FlagDisclosure, FlagMark } from './FlagReasons.tsx';
 import { OwnerAvatar } from './OwnerAvatar.tsx';
 import { RankChangeMark } from './RankChangeMark.tsx';
 import styles from './RepositoryCard.module.css';
@@ -16,6 +18,8 @@ import { StarCurve } from './StarCurve.tsx';
 const MAX_VISIBLE_TOPICS = 6;
 
 export type RepositoryCardProps = {
+  /** Among rows, the card is a single row until the user opens it. */
+  layout: ListLayout;
   repository: Repository & Partial<TrendingRepository>;
   /** Rank and trend in the window on display. */
   recommendation?: {
@@ -38,11 +42,14 @@ export type RepositoryCardProps = {
   headerAction?: ReactNode;
   /** Extra information about a repository shown outside of the recommendations. */
   note?: ReactNode;
+  /** What a closed row says of it; `null` keeps its place among rows that have one. */
+  rowNote?: ReactNode;
   /** Buttons. */
   children: ReactNode;
 };
 
 export function RepositoryCard({
+  layout,
   repository,
   recommendation,
   collectedAt,
@@ -50,13 +57,26 @@ export function RepositoryCard({
   filtering,
   headerAction,
   note,
+  rowNote,
   children,
 }: RepositoryCardProps) {
   const { fullName, url, description, language, topics, stars, flag, dailyStars } = repository;
+  const [isOpen, setIsOpen] = useState(false);
+  const isRow = layout === 'rows' && !isOpen;
   const hiddenTopics = topics.slice(MAX_VISIBLE_TOPICS);
 
+  const className = [
+    styles.card,
+    layout === 'rows' && styles.listed,
+    layout === 'rows' && (isOpen ? styles.open : styles.row),
+    recommendation && styles.ranked,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const nameStart = fullName.indexOf('/') + 1;
+
   return (
-    <Card as="article" padding="sm" className={styles.card}>
+    <Card as="article" padding="sm" className={className}>
       <div className={styles.header}>
         <Text as="h2" variant="h6" weight="semibold" className={styles.title}>
           {recommendation && (
@@ -66,90 +86,139 @@ export function RepositoryCard({
             </span>
           )}
           <OwnerAvatar fullName={fullName} />
-          <Link href={url} target="_blank" className={styles.link}>
-            {fullName} <Icon name="external-link" size="xs" title="(opens GitHub)" className={styles.linkIcon} />
-          </Link>
+          {isRow ? (
+            <Link href={url} target="_blank" className={styles.link} aria-label={`${fullName} (opens GitHub)`}>
+              <span className={styles.owner}>{fullName.slice(0, nameStart)}</span>
+              <span className={styles.name}>{fullName.slice(nameStart)}</span>
+            </Link>
+          ) : (
+            <Link href={url} target="_blank" className={styles.link}>
+              {fullName.slice(0, -1)}
+              <span className={styles.nameEnd}>
+                {fullName.slice(-1)}{' '}
+                <Icon name="external-link" size="xs" title="(opens GitHub)" className={styles.linkIcon} />
+              </span>
+            </Link>
+          )}
         </Text>
-        {headerAction}
-      </div>
-      {flag && <FlagDisclosure flag={flag} />}
-      {description && <Text className={styles.description}>{description}</Text>}
-      {(language !== null || topics.length > 0) && (
-        <Cluster as="ul" spacing="compact" className={styles.labels} aria-label="Language and topics">
-          {language !== null && (
-            <li>
-              {filtering ? (
-                <FilterBadge
-                  kind="language"
-                  value={language}
-                  isPressed={isLanguageFiltered(filtering.filters, language)}
-                  onToggle={() => filtering.onChange(toggleLanguage(filtering.filters, language))}
-                />
-              ) : (
-                <Badge variant="info" size="sm">
-                  {language}
-                </Badge>
-              )}
-            </li>
-          )}
-          {topics.slice(0, MAX_VISIBLE_TOPICS).map((topic) => (
-            <li key={topic}>
-              {filtering ? (
-                <FilterBadge
-                  kind="topic"
-                  value={topic}
-                  isPressed={isTopicFiltered(filtering.filters, topic)}
-                  onToggle={() => filtering.onChange(toggleTopic(filtering.filters, topic))}
-                />
-              ) : (
-                <Badge size="sm">{topic}</Badge>
-              )}
-            </li>
-          ))}
-          {hiddenTopics.length > 0 && (
-            <li title={hiddenTopics.join(', ')}>
-              <Badge size="sm">+{hiddenTopics.length}</Badge>
-            </li>
-          )}
-        </Cluster>
-      )}
-      <div className={styles.footer}>
-        {collectedAt !== undefined && (
-          <RepositoryFacts
-            details={repository}
-            collectedAt={collectedAt}
-            website={flag?.level === 'suspect' ? undefined : website}
-            fullName={fullName}
-          />
-        )}
-        {collectedAt !== undefined && (
-          <div className={styles.figures}>
-            <dl className={styles.measures}>
-              {recommendation && (
-                <>
-                  <div>
-                    <dt>Trend score</dt>
-                    <dd className={styles.score}>{formatScore(recommendation.trend.score)}</dd>
-                  </div>
-                  <div>
-                    <dt>{GAIN_LABELS[recommendation.window]}</dt>
-                    <dd>+{formatInteger(recommendation.trend.gain)}</dd>
-                  </div>
-                </>
-              )}
-              <div>
-                <dt>Total stars</dt>
-                <dd title={formatInteger(stars)}>{formatCompact(stars)}</dd>
-              </div>
-            </dl>
-            {dailyStars && dailyStars.length > 0 && (
-              <StarCurve dailyStars={dailyStars} collectedAt={collectedAt} window={recommendation?.window} />
+        {isRow ? (
+          <div className={styles.summary}>
+            {flag && <FlagMark flag={flag} />}
+            <span className={styles.language}>{language}</span>
+            {recommendation && (
+              <>
+                <span className={styles.rowScore}>
+                  <VisuallyHidden>Trend score </VisuallyHidden>
+                  <span aria-hidden="true" className={styles.scoreLabel}>
+                    Score{' '}
+                  </span>
+                  <strong>{formatScore(recommendation.trend.score)}</strong>
+                </span>
+                <span className={styles.rowGain}>
+                  <VisuallyHidden>{GAIN_LABELS[recommendation.window]} </VisuallyHidden>+
+                  {formatInteger(recommendation.trend.gain)}
+                </span>
+              </>
             )}
+            {rowNote !== undefined && <span className={styles.rowNote}>{rowNote}</span>}
           </div>
+        ) : (
+          headerAction
         )}
-        {note}
-        <div className={styles.actions}>{children}</div>
+        {layout === 'rows' && (
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-label={`Details of ${fullName}`}
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen(!isOpen)}
+          >
+            <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size="sm" />
+          </button>
+        )}
       </div>
+      {!isRow && (
+        <>
+          {flag && <FlagDisclosure flag={flag} />}
+          {description && <Text className={styles.description}>{description}</Text>}
+          {(language !== null || topics.length > 0) && (
+            <Cluster as="ul" spacing="compact" className={styles.labels} aria-label="Language and topics">
+              {language !== null && (
+                <li>
+                  {filtering ? (
+                    <FilterBadge
+                      kind="language"
+                      value={language}
+                      isPressed={isLanguageFiltered(filtering.filters, language)}
+                      onToggle={() => filtering.onChange(toggleLanguage(filtering.filters, language))}
+                    />
+                  ) : (
+                    <Badge variant="info" size="sm">
+                      {language}
+                    </Badge>
+                  )}
+                </li>
+              )}
+              {topics.slice(0, MAX_VISIBLE_TOPICS).map((topic) => (
+                <li key={topic}>
+                  {filtering ? (
+                    <FilterBadge
+                      kind="topic"
+                      value={topic}
+                      isPressed={isTopicFiltered(filtering.filters, topic)}
+                      onToggle={() => filtering.onChange(toggleTopic(filtering.filters, topic))}
+                    />
+                  ) : (
+                    <Badge size="sm">{topic}</Badge>
+                  )}
+                </li>
+              ))}
+              {hiddenTopics.length > 0 && (
+                <li title={hiddenTopics.join(', ')}>
+                  <Badge size="sm">+{hiddenTopics.length}</Badge>
+                </li>
+              )}
+            </Cluster>
+          )}
+          <div className={styles.footer}>
+            {collectedAt !== undefined && (
+              <RepositoryFacts
+                details={repository}
+                collectedAt={collectedAt}
+                website={flag?.level === 'suspect' ? undefined : website}
+                fullName={fullName}
+              />
+            )}
+            {collectedAt !== undefined && (
+              <div className={styles.figures}>
+                <dl className={styles.measures}>
+                  {recommendation && (
+                    <>
+                      <div>
+                        <dt>Trend score</dt>
+                        <dd className={styles.score}>{formatScore(recommendation.trend.score)}</dd>
+                      </div>
+                      <div>
+                        <dt>{GAIN_LABELS[recommendation.window]}</dt>
+                        <dd>+{formatInteger(recommendation.trend.gain)}</dd>
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <dt>Total stars</dt>
+                    <dd title={formatInteger(stars)}>{formatCompact(stars)}</dd>
+                  </div>
+                </dl>
+                {dailyStars && dailyStars.length > 0 && (
+                  <StarCurve dailyStars={dailyStars} collectedAt={collectedAt} window={recommendation?.window} />
+                )}
+              </div>
+            )}
+            {note}
+            <div className={styles.actions}>{children}</div>
+          </div>
+        </>
+      )}
     </Card>
   );
 }

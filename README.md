@@ -26,9 +26,9 @@ Two views show the same ranking, always by descending trend score:
 - **All**: every trending repository, minus your excluded languages and topics and the repositories you dismissed.
 - **For you**: the part of All that matches at least one of your preferred languages or topics.
 
-Trends opens on All. Once you pick languages or topics in the settings, it opens on For you.
+Trends opens on All. Once you add languages or topics to your tastes, it opens on For you.
 
-To narrow a view, search the names, descriptions and topics of its repositories, or tap the languages and topics on the cards. These filters add up and never change your profile. Each repository keeps the rank it has in the whole view.
+To narrow a view, search the names, descriptions and topics of its repositories, or tap the languages and topics on the cards. These filters add up and never change your profile by themselves. Tap the name of an active filter to add it to your tastes or to exclude it; excluding also removes the filter, and you can undo it. Each repository keeps the rank it has in the whole view.
 
 You can also go back to the ranking of any day collected in the last 90 days. Your current tastes, exclusions and dismissed repositories apply to it, and so does the latest known level of [unusual activity](#unusual-activity-compared-to-stars) of each repository.
 
@@ -39,7 +39,9 @@ Each card also shows:
 - **Star curve**: the new stars of each of the last 30 complete days, with the days of the window highlighted.
 - **Facts**: age, license, last push and website, as they were when the data was collected. The website of a [Suspect](#unusual-activity-compared-to-stars) repository is not shown.
 
-Saved and dismissed repositories have them too, as long as they are in the current data.
+Saved and dismissed repositories have them too, as long as they are in the current data. Saved ones then also show how many stars they gained or lost since you saved them.
+
+A button switches between cards and a compact list, with one row per repository showing its rank, language, trend score and stars gained. Tap a row to open its full card. This choice stays on your device.
 
 The address of the page holds the view, the window, the past day if any, the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 

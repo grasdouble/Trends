@@ -34,3 +34,28 @@
 .remove:focus-visible {
   outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
 }
+
+/* A comfortable target without making the tag taller, like the button next to it. */
+.name {
+  display: inline-flex;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  align-items: center;
+  min-width: 0;
+  height: 2rem;
+  margin-block: -0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lufa-semantic-ui-border-radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.name:hover > .label {
+  text-decoration: underline;
+}
+
+.name:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+}

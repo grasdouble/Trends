@@ -9,7 +9,16 @@ type ActionButtonProps = {
   actions: RepositoryActions;
 };
 
-export function SaveButton({ repository, actions, isSaved }: ActionButtonProps & { isSaved: boolean }) {
+export function SaveButton({
+  repository,
+  actions,
+  isSaved,
+  savedOn,
+}: ActionButtonProps & {
+  isSaved: boolean;
+  /** Day of the stars, when they are not the current ones. */
+  savedOn?: string;
+}) {
   return isSaved ? (
     <Button
       size="sm"
@@ -26,7 +35,7 @@ export function SaveButton({ repository, actions, isSaved }: ActionButtonProps &
       size="sm"
       iconLeft="heart"
       aria-label={`Save ${repository.fullName}`}
-      onClick={() => actions.save(repository)}
+      onClick={() => actions.save(repository, savedOn)}
     >
       Save
     </Button>

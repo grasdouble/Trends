@@ -20,8 +20,11 @@ import type { PastDay } from '../data/usePastDay.ts';
 import type { TrendsDataState } from '../data/useTrendsData.ts';
 import type { RepositoryActions } from '../repositories/repository-actions.ts';
 import type { TrendingQuery, View } from '../routing.ts';
+import type { ListLayout } from '../storage/storage.ts';
+import type { ProfileFilterHandler } from './filter-profile-actions.ts';
 import { formatCount, formatDateTime, formatDay, formatInteger, WINDOW_LABELS } from '../format.ts';
 import { InstallHint } from '../install/InstallHint.tsx';
+import { LayoutButton } from '../repositories/LayoutButton.tsx';
 import { ReadmeButton, RemovalButton, SaveButton, ShareButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
@@ -75,14 +78,18 @@ export type RecommendationsPageProps = {
   isRefreshing: boolean;
   /** Shares the address of the page on screen. */
   onShareView: (url: string) => void;
+  layout: ListLayout;
+  onLayoutChange: (layout: ListLayout) => void;
   userState: UserState;
   actions: RepositoryActions;
+  /** Changes the **Profile** from an active filter. */
+  onProfileChange: ProfileFilterHandler;
 };
 
 export function RecommendationsPage(props: RecommendationsPageProps) {
   const { view, window, search, filters, onChange, onSearchChange, trends, pastDays, pastDay } = props;
   const { isDayPending, unavailableDay, onUnavailableDayClose, onReload, onRefresh, isRefreshing } = props;
-  const { onShareView } = props;
+  const { onShareView, layout, onLayoutChange, userState, onProfileChange } = props;
   const [suspectsOnly, setSuspectsOnly] = useState(false);
   const [isSearchOpened, setIsSearchOpened] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -144,6 +151,7 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
               aria-expanded={isSearchOpen}
               onClick={isSearchOpen ? closeSearch : openSearch}
             />
+            <LayoutButton layout={layout} onChange={onLayoutChange} />
             <Button
               appearance="ghost"
               variant="neutral"
@@ -206,7 +214,12 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
             />
           )}
           {hasFilters(filters) && (
-            <ActiveFilters filters={filters} onChange={(newFilters) => onChange({ filters: newFilters })} />
+            <ActiveFilters
+              filters={filters}
+              onChange={(newFilters) => onChange({ filters: newFilters })}
+              profile={userState.profile}
+              onProfileChange={onProfileChange}
+            />
           )}
           {window === '24h' && (
             <Text variant="body-small" color="secondary" className={styles.wide}>
@@ -335,6 +348,7 @@ function Recommendations({
   isStale,
   currentById,
   previousDay,
+  layout,
   userState,
   actions,
   suspectsOnly,
@@ -343,7 +357,16 @@ function Recommendations({
   onNarrowingClear,
 }: Pick<
   RecommendationsPageProps,
-  'view' | 'window' | 'search' | 'filters' | 'hrefWith' | 'currentById' | 'previousDay' | 'userState' | 'actions'
+  | 'view'
+  | 'window'
+  | 'search'
+  | 'filters'
+  | 'hrefWith'
+  | 'currentById'
+  | 'previousDay'
+  | 'layout'
+  | 'userState'
+  | 'actions'
 > & {
   data: TrendsData;
   isStale: boolean;
@@ -452,6 +475,7 @@ function Recommendations({
         <RepositoryList
           key={`${view} ${window} ${generatedAt.slice(0, 10)}`}
           label="Trending repositories, by descending Trend score"
+          layout={layout}
           items={recommendations}
           getRepository={({ repository }) => repository}
         >
@@ -462,6 +486,7 @@ function Recommendations({
             const isSuspect = [repository, target].some(({ flag }) => flag?.level === 'suspect');
             return (
               <RepositoryCard
+                layout={layout}
                 repository={repository}
                 recommendation={{
                   rank,
@@ -477,7 +502,13 @@ function Recommendations({
                 filtering={{ filters, onChange: onFiltersChange }}
                 headerAction={!isSuspect && <ShareButton repository={target} actions={actions} />}
               >
-                <SaveButton repository={target} actions={actions} isSaved={savedIds.has(repository.id)} />
+                <SaveButton
+                  repository={target}
+                  actions={actions}
+                  isSaved={savedIds.has(repository.id)}
+                  // The stars of a repository that left the data are those of the day on display.
+                  savedOn={current ? undefined : generatedAt.slice(0, 10)}
+                />
                 <RemovalButton iconLeft="eye-off" label="Dismiss" repository={target} onRemove={actions.dismiss} />
                 {current && <ReadmeButton repository={current} actions={actions} />}
               </RepositoryCard>

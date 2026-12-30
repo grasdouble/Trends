@@ -3,3 +3,14 @@
   gap: var(--lufa-semantic-ui-spacing-tight);
   margin-bottom: var(--lufa-semantic-ui-spacing-comfortable);
 }
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Does not make the title taller. */
+.title > button {
+  margin-block: -0.5rem;
+}

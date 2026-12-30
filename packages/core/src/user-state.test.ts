@@ -55,6 +55,12 @@ describe('saved and dismissed repositories', () => {
     expect(dismissRepository(dismissRepository(createUserState(), snapshot), renamed).dismissed).toEqual([renamed]);
   });
 
+  it('never overwrites what was stored when the repository was saved', () => {
+    const state = saveRepository(createUserState(), snapshot, '2026-12-01');
+    const again = saveRepository(state, { ...snapshot, stars: 500 }, '2026-12-30');
+    expect(again.saved).toEqual([{ ...snapshot, savedOn: '2026-12-01' }]);
+  });
+
   it('removes entries by id from their own list only', () => {
     const state = dismissRepository(saveRepository(createUserState(), snapshot), snapshot);
     expect(unsaveRepository(state, 1)).toMatchObject({ saved: [], dismissed: [snapshot] });
@@ -90,6 +96,14 @@ describe('importUserState', () => {
     expect(imported.dismissed).toStrictEqual([flagged]);
   });
 
+  it('restores the date of a save, and leaves it out when it is missing', () => {
+    const dated = { ...snapshot, id: 3, savedOn: '2026-12-30' };
+    expect(importUserState(exportUserState({ ...state, saved: [dated, snapshot] })).saved).toStrictEqual([
+      dated,
+      snapshot,
+    ]);
+  });
+
   it('drops unknown fields', () => {
     const trending = trendingRepository({ id: 1 });
     const imported = importUserState(JSON.stringify({ ...file, saved: [trending], extra: true }));
@@ -114,6 +128,8 @@ describe('importUserState', () => {
     ['a script url', { ...file, saved: [{ ...snapshot, url: 'javascript:alert(1)' }] }],
     ['a lookalike host', { ...file, saved: [{ ...snapshot, url: 'https://github.com.evil.test/owner/name' }] }],
     ['duplicate ids', { ...file, saved: [snapshot, snapshot] }],
+    ['a date-time as the date of a save', { ...file, saved: [{ ...snapshot, savedOn: '2026-12-30T10:00:00Z' }] }],
+    ['a save on a day that does not exist', { ...file, saved: [{ ...snapshot, savedOn: '2026-02-30' }] }],
     ['a null flag', { ...file, saved: [{ ...snapshot, flag: null }] }],
     ['an unknown flag level', { ...file, saved: [{ ...snapshot, flag: { level: 'other', reasons: [] } }] }],
     ['a flag without reasons', { ...file, saved: [{ ...snapshot, flag: { level: 'suspect' } }] }],
