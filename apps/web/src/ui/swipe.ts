@@ -1,3 +1,6 @@
+import type { RefObject } from 'react';
+import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
+
 /** Movement that tells a swipe from a tap. */
 const SLOP = 10;
 /** A swipe goes at least this many times further sideways than up or down; anything else is left to the scroll. */
@@ -19,6 +22,11 @@ export type SwipeMove = {
 };
 
 export type SwipeHandlers = {
+  /**
+   * The only direction to follow, both by default. The browser then keeps the other one, and so does the content that
+   * can still scroll sideways under the finger.
+   */
+  only?: SwipeDirection;
   onMove: (move: SwipeMove) => void;
   /** Always follows `onMove`. @param direction `null` when nothing must happen */
   onEnd: (direction: SwipeDirection | null) => void;
@@ -29,11 +37,12 @@ export type SwipeHandlers = {
  * page. No click comes out of a swipe.
  * @returns stops it
  */
-export function trackSwipes(element: HTMLElement, { onMove, onEnd }: SwipeHandlers): () => void {
+export function trackSwipes(element: HTMLElement, { only, onMove, onEnd }: SwipeHandlers): () => void {
   const listeners = new AbortController();
   let cancel: (() => void) | null = null;
   /** From a swipe, even aborted, to the next time a finger goes down. */
   let swallowsClick = false;
+  let isSwiping = false;
 
   const start = (down: PointerEvent) => {
     if (!down.isPrimary) return;
@@ -47,6 +56,7 @@ export function trackSwipes(element: HTMLElement, { onMove, onEnd }: SwipeHandle
     const end = (direction: SwipeDirection | null) => {
       gesture.abort();
       cancel = null;
+      isSwiping = false;
       if (swipe) onEnd(direction);
     };
     cancel = () => end(null);
@@ -60,13 +70,18 @@ export function trackSwipes(element: HTMLElement, { onMove, onEnd }: SwipeHandle
           end(null);
           return null;
         }
+        swallowsClick = true;
+        if (only && (only !== (x > 0 ? 'right' : 'left') || canScroll(down.target as Element, element, only))) {
+          end(null);
+          return null;
+        }
         const { top, width } = element.getBoundingClientRect();
         const { share, min, max } = THRESHOLD;
         swipe = {
           threshold: Math.min(Math.max(width * share, min), max),
           startY: down.clientY - top,
         };
-        swallowsClick = true;
+        isSwiping = true;
         // A pen can leave the window.
         element.setPointerCapture(down.pointerId);
       }
@@ -117,8 +132,64 @@ export function trackSwipes(element: HTMLElement, { onMove, onEnd }: SwipeHandle
     { capture: true, signal: listeners.signal }
   );
 
+  if (only) {
+    // Where `touch-action` lets the content scroll sideways, the browser would take over even with nothing to scroll.
+    element.addEventListener(
+      'touchmove',
+      (event) => {
+        if (isSwiping && event.cancelable) event.preventDefault();
+      },
+      { passive: false, signal: listeners.signal }
+    );
+  }
+
   return () => {
     cancel?.();
     listeners.abort();
   };
+}
+
+/** Whether something from `target` up to `container` has more to show when the finger goes in that direction. */
+function canScroll(target: Element, container: Element, direction: SwipeDirection): boolean {
+  for (let element: Element | null = target; element && element !== container; element = element.parentElement) {
+    const range = element.scrollWidth - element.clientWidth;
+    if (range < 1) continue;
+    const { overflowX, direction: textDirection } = getComputedStyle(element);
+    if (overflowX !== 'auto' && overflowX !== 'scroll') continue;
+    // From right to left, the position goes from 0 down to minus the range.
+    const hiddenOnLeft = textDirection === 'rtl' ? range + element.scrollLeft : element.scrollLeft;
+    if ((direction === 'right' ? hiddenOnLeft : range - hiddenOnLeft) >= 1) return true;
+  }
+  return false;
+}
+
+/**
+ * `trackSwipes` for as long as the component is there, except when the page is zoomed: a finger then moves around it in
+ * every direction.
+ * @returns whether swipes are followed, for the `touch-action`
+ */
+export function useSwipes(
+  ref: RefObject<HTMLElement | null>,
+  { isEnabled = true, only, onMove, onEnd }: SwipeHandlers & { isEnabled?: boolean }
+): boolean {
+  const isZoomed = useSyncExternalStore(subscribeToZoom, isPageZoomed);
+  const isActive = isEnabled && !isZoomed;
+  const move = useEffectEvent(onMove);
+  const end = useEffectEvent(onEnd);
+
+  useEffect(() => {
+    if (!ref.current || !isActive) return;
+    return trackSwipes(ref.current, { only, onMove: (swipe) => move(swipe), onEnd: (direction) => end(direction) });
+  }, [ref, isActive, only]);
+
+  return isActive;
+}
+
+function subscribeToZoom(listener: () => void) {
+  window.visualViewport?.addEventListener('resize', listener);
+  return () => window.visualViewport?.removeEventListener('resize', listener);
+}
+
+function isPageZoomed() {
+  return (window.visualViewport?.scale ?? 1) > 1.01;
 }

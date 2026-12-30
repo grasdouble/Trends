@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 
 import type { IconName } from '@grasdouble/lufa_design-system';
 import { Icon } from '@grasdouble/lufa_design-system';
 
 import type { ListLayout } from '../storage/storage.ts';
-import type { SwipeDirection, SwipeMove } from './swipe.ts';
+import type { SwipeDirection, SwipeMove } from '../ui/swipe.ts';
+import { useSwipes } from '../ui/swipe.ts';
 import { focusNeighbor } from './focus-neighbor.ts';
-import { trackSwipes } from './swipe.ts';
 import styles from './SwipeableRepository.module.css';
 
 /** What a swipe does; `saved` tells that there is nothing to do. */
@@ -38,9 +38,8 @@ export function SwipeableRepository({ layout, isSaved, onSave, onDismiss, childr
   /** Kept after the swipe, to stay readable while the card comes back. */
   const [feedback, setFeedback] = useState<{ action: SwipeAction; isReached: boolean; startY: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const isZoomed = useSyncExternalStore(subscribeToZoom, isPageZoomed);
 
-  const move = useEffectEvent(({ offset, isReached, startY }: SwipeMove) => {
+  const move = ({ offset, isReached, startY }: SwipeMove) => {
     const action = offset < 0 ? 'dismiss' : isSaved ? 'saved' : 'save';
     const shown = action === 'saved' ? Math.min(offset / 2, MAX_SAVED_OFFSET) : offset;
     if (surfaceRef.current) surfaceRef.current.style.transform = `translateX(${shown}px)`;
@@ -51,9 +50,9 @@ export function SwipeableRepository({ layout, isSaved, onSave, onDismiss, childr
         ? current
         : next
     );
-  });
+  };
 
-  const end = useEffectEvent((direction: SwipeDirection | null) => {
+  const end = (direction: SwipeDirection | null) => {
     if (surfaceRef.current) surfaceRef.current.style.transform = '';
     setIsDragging(false);
     if (direction === 'right' && !isSaved) onSave();
@@ -61,17 +60,14 @@ export function SwipeableRepository({ layout, isSaved, onSave, onDismiss, childr
       if (ref.current?.contains(document.activeElement)) focusNeighbor(ref.current);
       onDismiss();
     }
-  });
+  };
 
-  useEffect(() => {
-    if (!ref.current || isZoomed) return;
-    return trackSwipes(ref.current, { onMove: (swipe) => move(swipe), onEnd: (direction) => end(direction) });
-  }, [isZoomed]);
+  const isSwipeable = useSwipes(ref, { onMove: move, onEnd: end });
 
   const className = [
     styles.item,
     layout === 'cards' && styles.card,
-    !isZoomed && styles.swipeable,
+    isSwipeable && styles.swipeable,
     isDragging && styles.dragging,
   ]
     .filter(Boolean)
@@ -99,14 +95,4 @@ export function SwipeableRepository({ layout, isSaved, onSave, onDismiss, childr
       </div>
     </div>
   );
-}
-
-function subscribeToZoom(listener: () => void) {
-  window.visualViewport?.addEventListener('resize', listener);
-  return () => window.visualViewport?.removeEventListener('resize', listener);
-}
-
-/** After a pinch, a finger moves around the page in every direction: swipes would be in the way. */
-function isPageZoomed() {
-  return (window.visualViewport?.scale ?? 1) > 1.01;
 }

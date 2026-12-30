@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button, Text } from '@grasdouble/lufa_design-system';
 
 import styles from './Dialog.module.css';
+import { useSwipes } from './swipe.ts';
 
 export type DialogProps = {
   title: string;
-  /** `side`: full screen on mobile, a drawer on wider screens. */
+  /** `side`: full screen on mobile, a drawer on wider screens. On a touch screen, a swipe to the right closes it. */
   placement: 'center' | 'side';
+  /** Must stop rendering the dialog. */
   onClose: () => void;
   footer: ReactNode;
   children: ReactNode;
@@ -17,7 +19,9 @@ export type DialogProps = {
 /** Modal for as long as it is rendered. To be replaced by https://github.com/grasdouble/Lufa-Design-System/issues/130 */
 export function Dialog({ title, placement, onClose, footer, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const [isDragging, setIsDragging] = useState(false);
 
   // A layout effect closes the dialog before it leaves the document, which gives the focus back.
   useLayoutEffect(() => {
@@ -26,10 +30,35 @@ export function Dialog({ title, placement, onClose, footer, children }: DialogPr
     return () => dialog?.close();
   }, []);
 
+  const moveTo = (transform: string) => {
+    if (ref.current) ref.current.style.transform = transform;
+  };
+  const isSwipeable = useSwipes(contentRef, {
+    isEnabled: placement === 'side',
+    only: 'right',
+    onMove: ({ offset }) => {
+      moveTo(`translateX(${Math.max(offset, 0)}px)`);
+      setIsDragging(true);
+    },
+    onEnd: (direction) => {
+      // Stays where it was released until it goes away.
+      if (direction === 'right') {
+        onClose();
+        return;
+      }
+      moveTo('');
+      setIsDragging(false);
+    },
+  });
+
+  const className = [styles.dialog, styles[placement], isSwipeable && styles.swipeable, isDragging && styles.dragging]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <dialog
       ref={ref}
-      className={`${styles.dialog} ${styles[placement]}`}
+      className={className}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -40,7 +69,7 @@ export function Dialog({ title, placement, onClose, footer, children }: DialogPr
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={styles.content}>
+      <div ref={contentRef} className={styles.content}>
         <header className={styles.header}>
           <Text as="h2" variant="h5" weight="semibold" id={titleId} className={styles.title}>
             {title}

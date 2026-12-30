@@ -1,0 +1,384 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Flag, TrendingRepository } from '@grasdouble/trends_core';
+import { createUserState } from '@grasdouble/trends_core';
+
+import { App } from '../App.tsx';
+import { userStateStore } from '../storage/storage.ts';
+
+const README_HTML = `<div id="readme" data-path="README.md"><article>
+  <p><a href="https://example.com/">Get it</a> <a href="#usage">Usage</a></p>
+  <pre><code>a long line</code></pre>
+  <h2 id="user-content-usage">Usage</h2>
+</article></div>`;
+
+const FLAGS: Record<number, Flag> = {
+  2: { level: 'caution', reasons: ['few-forks', 'new-owner'] },
+  3: { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] },
+};
+
+const repository = (id: number): TrendingRepository => ({
+  id,
+  fullName: `owner/r${id}`,
+  url: `https://github.com/owner/r${id}`,
+  description: null,
+  language: null,
+  topics: [],
+  stars: 1_000,
+  trends: { '7d': { gain: 100, score: 10 - id } },
+  ...(FLAGS[id] && { flag: FLAGS[id] }),
+});
+
+let unmount: () => void;
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  vi.stubGlobal('scrollTo', vi.fn());
+  vi.stubGlobal('innerWidth', 390);
+  // Not implemented by jsdom.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  HTMLElement.prototype.setPointerCapture = vi.fn();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, 800));
+  vi.stubGlobal('fetch', (url: string) => {
+    if (url.includes('api.github.com')) return Promise.resolve(new Response(README_HTML));
+    if (!url.endsWith('data/trends.json')) return Promise.resolve(new Response('', { status: 404 }));
+    return Promise.resolve(
+      Response.json({ generatedAt: '2026-12-30T10:00:00.000Z', repositories: [1, 2, 3].map(repository) })
+    );
+  });
+  localStorage.clear();
+  userStateStore.replace(createUserState());
+});
+
+afterEach(() => {
+  unmount();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const settle = (action: () => void) =>
+  act(() => {
+    action();
+    return Promise.resolve();
+  });
+
+/** Lets the history move, which takes a few tasks, and further when the app moves it in turn. */
+const travel = (action: () => void = () => undefined) =>
+  act(async () => {
+    action();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+
+async function render() {
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  unmount = () => {
+    act(() => root.unmount());
+    container.remove();
+  };
+  await settle(() => root.render(<App />));
+}
+
+/** The page before the list stands for whatever the user came from. */
+async function open(hash = '#/all') {
+  history.pushState('before', '', '#/settings');
+  history.pushState(null, '', hash);
+  await render();
+}
+
+const dialog = () => document.querySelector('dialog');
+const button = (name: string) =>
+  [...document.querySelectorAll('button')].find(
+    (element) => (element.getAttribute('aria-label') ?? element.textContent) === name
+  )!;
+const openReadme = (id = 1) => settle(() => button(`README of owner/r${id}`).click());
+const back = () => travel(() => history.back());
+
+const CLOSINGS: [string, () => void][] = [
+  ['the button', () => button('Close').click()],
+  ['Escape', () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true }))],
+  ['the backdrop', () => dialog()!.click()],
+];
+
+describe('history of the README', () => {
+  it('closes on Back, at the same address, which Back then leaves as before', async () => {
+    await open('#/all?search=owner');
+    await openReadme();
+    expect(dialog()).not.toBeNull();
+    expect(location.hash).toBe('#/all?search=owner');
+    await back();
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/all?search=owner');
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it.each(CLOSINGS)('leaves nothing behind when closed with %s, again and again', async (_, close) => {
+    await open();
+    for (let time = 0; time < 3; time++) {
+      await openReadme();
+      await travel(close);
+      expect(dialog()).toBeNull();
+    }
+    expect(location.hash).toBe('#/all');
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('goes back only once when closed twice in a row', async () => {
+    await open();
+    await openReadme();
+    await travel(() => {
+      button('Close').click();
+      button('Close').click();
+    });
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/all');
+  });
+
+  it('neither reopens nor adds a step on Forward', async () => {
+    await open();
+    await openReadme();
+    await back();
+    await travel(() => history.forward());
+    expect(dialog()).toBeNull();
+    await openReadme();
+    expect(dialog()).not.toBeNull();
+    await back();
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('is closed after a reload, which leaves nothing behind', async () => {
+    await open();
+    await openReadme();
+    unmount();
+    await render();
+    await travel();
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/all');
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('closes when the address changes, and Back skips it', async () => {
+    await open();
+    await openReadme();
+    await travel(() => (location.hash = '#/saved'));
+    expect(dialog()).toBeNull();
+    expect(document.title).toBe('Saved · Trends');
+    await back();
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/all');
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('keeps a search being typed, and its single history entry', async () => {
+    await open();
+    const type = (value: string) =>
+      settle(() => {
+        const input = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    await settle(() => button('Search').click());
+    await type('o');
+    await type('owner/r1');
+    // Before the pause that writes the address.
+    await openReadme();
+    expect(location.hash).toBe('#/all?window=7d&search=owner%2Fr1');
+    await back();
+    expect(location.hash).toBe('#/all?window=7d&search=owner%2Fr1');
+    await type('');
+    await type('owner');
+    await back();
+    expect(location.hash).toBe('#/all');
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('is not changed by the links to the sections', async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    await open();
+    await openReadme();
+    const { length } = history;
+    await settle(() => dialog()!.querySelector<HTMLElement>('a[data-section]')!.click());
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(history.length).toBe(length);
+    expect(location.hash).toBe('#/all');
+    await back();
+    expect(dialog()).toBeNull();
+  });
+});
+
+type Point = [x: number, y: number];
+const START: Point = [100, 300];
+
+const fire = (target: Element, type: string, [x, y]: Point, init: PointerEventInit = {}) =>
+  // Going up can close, hence go back.
+  (type === 'pointerup' ? travel : settle)(
+    () =>
+      void target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: x,
+          clientY: y,
+          ...init,
+        })
+      )
+  );
+
+async function drag(target: Element, points: Point[], init?: PointerEventInit) {
+  const [first, ...rest] = points;
+  await fire(target, 'pointerdown', first!, init);
+  for (const point of rest) await fire(target, 'pointermove', point, init);
+}
+
+async function swipe(target: Element, points: Point[], init?: PointerEventInit) {
+  await drag(target, points, init);
+  await fire(target, 'pointerup', points.at(-1)!, init);
+}
+
+const by = (x: number, y = 0): Point[] => [START, [START[0] + x / 2, START[1] + y / 2], [START[0] + x, START[1] + y]];
+
+describe('swipe on the README', () => {
+  const text = () => dialog()!.querySelector('p')!;
+  const code = () => dialog()!.querySelector('code')!;
+  /** Gives the code block something to scroll. */
+  const scrollCode = (scrollLeft: number, direction = 'ltr') => {
+    const block = code().parentElement!;
+    block.style.overflowX = 'auto';
+    block.style.direction = direction;
+    Object.defineProperties(block, {
+      scrollWidth: { value: 900 },
+      clientWidth: { value: 300 },
+      scrollLeft: { value: scrollLeft },
+    });
+  };
+
+  it.each(['touch', 'pen'])('to the right follows the %s and closes it, history included', async (pointerType) => {
+    await open();
+    await openReadme();
+    await drag(text(), by(150), { pointerType });
+    expect(dialog()!.style.transform).toBe('translateX(140px)');
+    await fire(text(), 'pointerup', [250, 300], { pointerType });
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/all');
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it.each([
+    ['Caution', 2],
+    ['Suspect', 3],
+  ])('closes the one of a %s repository too, as Back does', async (_, id) => {
+    await open();
+    if (id === 3) await settle(() => button('Show only Suspect').click());
+    await openReadme(id);
+    await swipe(dialog()!.querySelector('strong')!, by(150));
+    expect(dialog()).toBeNull();
+    await openReadme(id);
+    await back();
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/all');
+  });
+
+  it.each<[string, Point[], PointerEventInit?]>([
+    ['a mouse drag', by(200), { pointerType: 'mouse' }],
+    ['a movement short of the threshold', by(125)],
+    [
+      'a swipe to the left',
+      [
+        [300, 300],
+        [200, 300],
+        [100, 300],
+      ],
+    ],
+    ['a mostly vertical movement', by(130, 120)],
+    ['a swipe that comes back', [START, [300, 300], [105, 300]]],
+    [
+      'a start near the edge',
+      [
+        [31, 300],
+        [150, 300],
+        [300, 300],
+      ],
+    ],
+    ['a second finger alone', by(200), { isPrimary: false, pointerId: 2 }],
+  ])('ignores %s', async (_, points, init) => {
+    await open();
+    await openReadme();
+    await swipe(text(), points, init);
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.style.transform).toBe('');
+  });
+
+  it.each([
+    ['the browser takes the gesture over', 'pointercancel', {}],
+    ['another finger comes down', 'pointerdown', { pointerId: 2, isPrimary: false }],
+  ])('comes back when %s', async (_, type, init) => {
+    await open();
+    await openReadme();
+    await drag(text(), by(200));
+    await fire(document.body, type, START, init);
+    await fire(text(), 'pointerup', [300, 300]);
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.style.transform).toBe('');
+  });
+
+  it('does nothing while the page is zoomed', async () => {
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 2 }));
+    await open();
+    await openReadme();
+    await swipe(text(), by(200));
+    expect(dialog()).not.toBeNull();
+  });
+
+  it.each([30, -120])('of %i pixels does not follow a link', async (distance) => {
+    await open();
+    await openReadme();
+    const link = dialog()!.querySelector('a[href="https://example.com/"]')!;
+    const start = 200;
+    const points: Point[] = [
+      [start, 300],
+      [start + distance, 300],
+    ];
+    await swipe(link, points, { pointerType: 'pen' });
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+    await settle(() => void link.dispatchEvent(click));
+    expect(click.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    ['scrolls code that has more on its left', 200, 'ltr', false],
+    ['closes from code that is at its start', 0, 'ltr', true],
+    ['scrolls right-to-left code that is at its start', 0, 'rtl', false],
+    ['closes from right-to-left code that is at its end', -600, 'rtl', true],
+  ])('%s', async (_, scrollLeft, direction, isClosed) => {
+    await open();
+    await openReadme();
+    scrollCode(scrollLeft, direction);
+    await drag(code(), by(150));
+    expect(dialog()!.style.transform).toBe(isClosed ? 'translateX(140px)' : '');
+    // Only a swipe keeps the browser from scrolling.
+    const touchMove = new Event('touchmove', { bubbles: true, cancelable: true });
+    code().dispatchEvent(touchMove);
+    expect(touchMove.defaultPrevented).toBe(isClosed);
+    await fire(code(), 'pointerup', [250, 300]);
+    expect(dialog() === null).toBe(isClosed);
+  });
+});

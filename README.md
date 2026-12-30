@@ -45,6 +45,8 @@ A button switches between cards and a compact list, with one row per repository 
 
 On a touch screen, you can also swipe a repository of All, For you or Emerging, as a card or as a row: to the right to save it, to the left to dismiss it. Its background changes color once you have gone far enough, and a message lets you undo it. Swiping an already saved repository to the right changes nothing. Swipes that start at the edge of the screen are left to your phone.
 
+The README of a repository opens over the list. Close it with its button, Escape or a tap beside it, by swiping it to the right on a touch screen, or by going back in your browser or on your phone: the list is as you left it. Wide code blocks and tables scroll sideways first. The address does not change, and reloading the page closes the README.
+
 The address of the page holds the view, the window and the past day if any (Emerging has neither), the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 
 > [!NOTE]

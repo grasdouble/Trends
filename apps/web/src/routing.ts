@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { Filters, TrendWindow } from '@grasdouble/trends_core';
 import { isDay, isTopicFiltered, NO_FILTERS, TREND_WINDOWS } from '@grasdouble/trends_core';
@@ -143,4 +143,49 @@ export function navigateTyping(hash: string) {
 export function useAppLocation(): AppLocation {
   const hash = useSyncExternalStore(subscribe, getHash);
   return useMemo(() => parseHash(hash), [hash]);
+}
+
+const OVERLAY_ENTRY = 'overlay';
+
+/**
+ * Something open over the page, with a history entry of its own at the same address: going back closes it, and closing
+ * it goes back. It does not come back with the entry, neither after a reload nor when going forward.
+ */
+export function useOverlay<T>(): { content: T | null; open: (content: T) => void; close: () => void } {
+  const [content, setContent] = useState<T | null>(null);
+  /** Going back takes a moment: a second time would leave the page. */
+  const isLeaving = useRef(false);
+
+  const open = useCallback((newContent: T) => {
+    writePending();
+    // An entry that could not be left is an ordinary one from now on.
+    if (window.history.state === OVERLAY_ENTRY) window.history.replaceState(null, '');
+    window.history.pushState(OVERLAY_ENTRY, '');
+    isLeaving.current = false;
+    setContent(newContent);
+  }, []);
+
+  const close = useCallback(() => {
+    if (isLeaving.current) return;
+    isLeaving.current = true;
+    window.history.back();
+  }, []);
+
+  const followHistory = useEffectEvent(() => {
+    if (window.history.state !== OVERLAY_ENTRY) setContent(null);
+    else if (content === null) close();
+  });
+
+  useEffect(() => {
+    const onPopState = () => {
+      isLeaving.current = false;
+      followHistory();
+    };
+    window.addEventListener('popstate', onPopState);
+    // Reloaded while open.
+    if (window.history.state === OVERLAY_ENTRY) close();
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [close]);
+
+  return { content, open, close };
 }

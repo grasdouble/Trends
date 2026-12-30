@@ -21,7 +21,16 @@ import { SavedPage } from './pages/SavedPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { ReadmePanel } from './readme/ReadmePanel.tsx';
 import { createRepositoryActions } from './repositories/repository-actions.ts';
-import { navigate, navigateTyping, redirect, routeHref, trendingHref, useAppLocation, viewOf } from './routing.ts';
+import {
+  navigate,
+  navigateTyping,
+  redirect,
+  routeHref,
+  trendingHref,
+  useAppLocation,
+  useOverlay,
+  viewOf,
+} from './routing.ts';
 import { shareLink } from './share.ts';
 import { readListLayout, useUserState, writeListLayout } from './storage/storage.ts';
 import { UserStateProblemBanner } from './storage/UserStateProblemBanner.tsx';
@@ -49,10 +58,10 @@ export function App() {
   const { userState, problem } = useUserState();
   const { trends, days, reload, refresh, isRefreshing } = useTrendsData();
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const [readmeRepository, setReadmeRepository] = useState<Repository | null>(null);
+  const { content: readmeRepository, open: openReadme, close: closeReadme } = useOverlay<Repository>();
   const [layout, setLayout] = useState(readListLayout);
   const closeToast = useCallback(() => setToast(null), []);
-  const actions = useMemo(() => createRepositoryActions(setToast, setReadmeRepository), []);
+  const actions = useMemo(() => createRepositoryActions(setToast, openReadme), [openReadme]);
 
   const changeLayout = (newLayout: ListLayout) => {
     setLayout(newLayout);
@@ -238,7 +247,7 @@ export function App() {
         <ReadmePanel
           repository={currentReadmeRepository ?? readmeRepository}
           isCurrent={!!currentReadmeRepository}
-          onClose={() => setReadmeRepository(null)}
+          onClose={closeReadme}
         />
       )}
     </div>
