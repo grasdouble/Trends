@@ -16,6 +16,6 @@ GitHub lists neither every rising repository nor who starred what, and `GITHUB_T
 - A collection typically takes about half an hour. It may wait for the API quota, and stops by itself after 150 minutes.
 - For about half an hour a day the data is partial: it is never compared with, never kept as a past day, and does not count as the collection of the day.
 - Repositories that only the sweep finds are not measured when they are Suspect: a wave of fake stars would otherwise take the places of real risers. The app therefore shows only some of the Suspect ones.
-- A sweep that misses up to 5% of the repositories still replaces the star counts of the previous one. Requiring all of them would let one unreadable query block the comparison forever.
+- A sweep that misses up to 5% of the repositories still replaces the star counts of the previous one, unless that one is younger than 12 hours. Requiring all of them would let one unreadable query block the comparison forever.
 - Established repositories are still only found by the searches, the trending page and the previous runs.
 - There is far more to publish than a phone should download, so the published lists are capped.

@@ -9,7 +9,7 @@ import { resolveNames, searchCandidates } from './discovery.ts';
 import { fetchHistories } from './histories.ts';
 import { errorMessage, warn } from './log.ts';
 import { fetchMetadata } from './metadata.ts';
-import { chooseMovers, isWorthKeeping, selectMovers, takeSnapshot } from './movers.ts';
+import { chooseMovers, isWorthKeeping, selectMovers, shouldReplaceSnapshot, takeSnapshot } from './movers.ts';
 import { selectPool } from './pool.ts';
 import { sweepRepositories } from './sweep.ts';
 
@@ -94,7 +94,7 @@ type CompletionOptions = {
  */
 export async function completeCollection({ github, partial, sweep }: CompletionOptions): Promise<
   Collected & {
-    /** To compare the next sweep with; `null` without a complete sweep, which leaves the previous one in place. */
+    /** To compare the next sweep with; `null` without a complete sweep, or while the previous one is still young. */
     snapshot: StarSnapshot | null;
   }
 > {
@@ -155,7 +155,7 @@ async function measureMovers(
     trends,
     // The sweep finds its repositories again: only those worth measuring whatever their next stars are kept.
     pool: updateEntries(batch, trends).filter(isWorthKeeping),
-    snapshot: isComplete ? takeSnapshot(swept, startedAt) : null,
+    snapshot: isComplete && shouldReplaceSnapshot(snapshot, startedAt) ? takeSnapshot(swept, startedAt) : null,
     counts: {
       swept: swept.length,
       movers: movers.length,

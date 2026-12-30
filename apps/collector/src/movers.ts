@@ -23,6 +23,14 @@ export type StarSnapshot = {
   stars: [id: number, stars: number][];
 };
 
+/**
+ * Whether a complete sweep replaces the snapshot. A younger one stays: a second sweep of the same day would make the next
+ * comparison count less than half a day as half a day.
+ */
+export function shouldReplaceSnapshot(previous: StarSnapshot | null, now: Date): boolean {
+  return !previous || now.getTime() - Date.parse(previous.takenAt) >= MIN_ELAPSED_DAYS * DAY_MS;
+}
+
 export function takeSnapshot(swept: readonly SweptRepository[], now: Date): StarSnapshot {
   return {
     takenAt: now.toISOString(),

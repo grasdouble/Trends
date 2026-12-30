@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { StarSnapshot } from './movers.ts';
 import type { PoolEntry } from './pool.ts';
 import type { SweptRepository } from './sweep.ts';
-import { selectMovers, takeSnapshot } from './movers.ts';
+import { selectMovers, shouldReplaceSnapshot, takeSnapshot } from './movers.ts';
 
 const now = new Date('2026-12-28T10:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
@@ -28,6 +28,23 @@ const retained = (id: number, bestScore: number, overrides: Partial<PoolEntry> =
 const select = (input: Partial<Parameters<typeof selectMovers>[0]>) =>
   selectMovers({ swept: [], snapshot: null, previous: [], excludedIds: new Set(), now, ...input });
 const ids = (entries: PoolEntry[]) => entries.map(({ id }) => id);
+
+describe('shouldReplaceSnapshot', () => {
+  const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
+  const previous = (takenAt: string): StarSnapshot => ({ takenAt, stars: [] });
+
+  it('replaces a missing snapshot', () => {
+    expect(shouldReplaceSnapshot(null, now)).toBe(true);
+  });
+
+  it('keeps a snapshot younger than 12 hours', () => {
+    expect(shouldReplaceSnapshot(previous(hoursAgo(11.99)), now)).toBe(false);
+  });
+
+  it('replaces a snapshot 12 hours old', () => {
+    expect(shouldReplaceSnapshot(previous(hoursAgo(12)), now)).toBe(true);
+  });
+});
 
 describe('selectMovers', () => {
   it('relies on the stars relative to the age without a snapshot', () => {

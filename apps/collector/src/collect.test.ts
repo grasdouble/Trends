@@ -340,6 +340,17 @@ describe('collect', () => {
       expect(snapshot).toBeNull();
     });
 
+    it('keeps a snapshot younger than 12 hours when the sweep is complete', async () => {
+      const { github } = fakeGitHub({ 1: {}, 2: {} }, { repositories: [swept(2)] });
+      const young: StarSnapshot = { takenAt: '2026-12-28T00:00:00.000Z', stars: [[2, 4_000]] };
+      const { snapshot } = await completeCollection({
+        github,
+        partial: JSON.parse(JSON.stringify(await run(github, []))) as Collected,
+        sweep: { snapshot: young, limit: 10, budget: 60_000, startedAt },
+      });
+      expect(snapshot).toBeNull();
+    });
+
     it('publishes the rest when the budget runs out during the movers', async () => {
       const { github } = fakeGitHub({ 1: {}, 2: { history: exhausted } }, { repositories: [swept(2)] });
       const { trends, snapshot } = await runSweep(github);
