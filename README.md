@@ -120,11 +120,15 @@ pnpm install
 pnpm dev
 ```
 
-The app reads `apps/web/public/data/trends.json`, which is not committed. Get the collected data from the `data` branch of `origin`, past days included:
+The app reads `apps/web/public/data`, which is not committed. To use the production data, get it from the `data` branch of `origin` with:
 
 ```sh
-node apps/collector/src/publish.ts --out apps/web/public/data
+pnpm data
 ```
+
+It fetches the latest `trends.json`, the past days and `pool.json`, so that a local collection starts from the same candidate pool as production. It replaces any data you collected locally. Without network access or without a `data` branch, it fails or publishes nothing, and leaves your local data as it is.
+
+`pnpm dev` only starts the app and never touches the data.
 
 Past days are optional: without `apps/web/public/data/days`, the app only shows the latest data. To collect a small set of data yourself instead, use the [GitHub CLI](https://cli.github.com) and the collector:
 

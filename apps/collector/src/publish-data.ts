@@ -20,13 +20,16 @@ export type PublishOptions = {
   days: number;
   /** Directory inside the repository. */
   cwd: string;
+  /** Whether to also write the `pool.json` of the `data` branch, which is for local collection only. */
+  pool?: boolean;
 };
 
 /**
- * Writes the latest `trends.json` of the `data` branch, one `days/<day>.json` per UTC day and `days/index.json`.
+ * Writes the latest `trends.json` of the `data` branch, one `days/<day>.json` per UTC day and `days/index.json`,
+ * and with `pool` the `pool.json` of the latest run.
  * @returns the published days, most recent first, or `null` when there is no `data` branch yet
  */
-export async function publishData({ out, days, cwd }: PublishOptions): Promise<string[] | null> {
+export async function publishData({ out, days, cwd, pool = false }: PublishOptions): Promise<string[] | null> {
   const git = (...args: string[]) =>
     execFileSync('git', args, {
       cwd,
@@ -48,6 +51,7 @@ export async function publishData({ out, days, cwd }: PublishOptions): Promise<s
   await rm(daysDirectory, { recursive: true, force: true });
   await mkdir(daysDirectory, { recursive: true });
   await writeFile(join(out, 'trends.json'), readTrends(tip));
+  if (pool) await writeFile(join(out, 'pool.json'), git('show', `${tip}:pool.json`));
   for (const ranking of rankings) {
     await writeFile(join(daysDirectory, `${dayOf(ranking)}.json`), JSON.stringify(ranking));
   }

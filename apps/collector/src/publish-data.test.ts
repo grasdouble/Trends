@@ -133,6 +133,22 @@ it('gets the whole history even when the branch was fetched with a depth of 1 be
   expect(await publish()).toEqual(['2026-12-28', '2026-12-27']);
 });
 
+it('writes pool.json only when asked to, from the same commit as trends.json', async () => {
+  await collect(['2026-12-28T09:58:02.341Z', repository(1)]);
+  git(origin, 'switch', 'data');
+  await writeFile(join(origin, 'pool.json'), '[{"id":1}]');
+  git(origin, 'add', 'pool.json');
+  git(origin, 'commit', '--message=pool');
+  git(origin, 'switch', 'main');
+
+  await publish();
+  expect(existsSync(join(out, 'pool.json'))).toBe(false);
+
+  await publishData({ out, days: 90, cwd: clone, pool: true });
+  expect(await readFile(join(out, 'pool.json'), 'utf8')).toBe('[{"id":1}]');
+  expect(await read('trends.json')).toEqual(await read('days/2026-12-28.json'));
+});
+
 it('applies the most recently observed flag, or absence of flag, to older days', async () => {
   await collect(
     ['2026-12-26T09:00:00.000Z', repository(1), repository(2, SUSPECT), repository(3, SUSPECT), repository(4)],
