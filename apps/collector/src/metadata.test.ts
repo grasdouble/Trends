@@ -67,6 +67,22 @@ it('reads again, in smaller batches, the repositories GitHub answered partially'
   expect(warnings).not.toHaveBeenCalled();
 });
 
+it('reads the others when an organization refuses the address of the runner, without making its own ineligible', async () => {
+  const github = new GitHubClient({
+    token: 'token',
+    fetch: () =>
+      Promise.resolve(
+        Response.json({
+          data: { nodes: [null, node('2')] },
+          errors: [{ type: 'FORBIDDEN', path: ['nodes', 0], message: 'IP allow list enabled' }],
+        })
+      ),
+  });
+  const { repositories, ineligible } = await fetchMetadata(github, entries.slice(0, 2));
+  expect([...repositories.keys()]).toEqual([2]);
+  expect(ineligible.size).toBe(0);
+});
+
 it('gives up on a repository that exceeds the limits on its own, without making it ineligible', async () => {
   const { github, batches } = limitedGitHub(0);
   const { repositories, ineligible } = await fetchMetadata(github, entries.slice(0, 2));

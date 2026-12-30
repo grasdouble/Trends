@@ -15,5 +15,7 @@ GitHub lists neither every rising repository nor who starred what, and `GITHUB_T
 
 - A collection takes a little over two hours, nearly all of it waiting.
 - For two hours a day the data is partial: it is never compared with, never kept as a past day, and does not count as the collection of the day.
+- Repositories that only the sweep finds are not measured when they are Suspect: a wave of fake stars would otherwise take the places of real risers. The app therefore shows only some of the Suspect ones.
+- A sweep that misses up to 5% of the repositories still replaces the star counts of the previous one. Requiring all of them would let one unreadable query block the comparison forever.
 - Established repositories are still only found by the searches, the trending page and the previous runs.
 - There is far more to publish than a phone should download, so the published lists are capped.

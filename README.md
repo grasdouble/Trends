@@ -65,9 +65,11 @@ Each day, the collector measures two groups of candidates:
 | 30 to 180 days ago | Within 7 days        | 50            |
 | 30 to 180 days ago | More than 7 days ago | 100           |
 
+[Suspect](#unusual-activity-compared-to-stars) repositories that only the sweep finds are not measured: the next ones take their places. One that was trending or Emerging before is measured a last time, so that its level is known.
+
 The sweep only chooses what to measure: the gains and scores always come from GitHub's own daily star history.
 
-The first group is published as soon as it is measured, and the second one joins it about two hours later. Until then the data is partial: the list is shorter, no rank change is shown, and the repositories that are still missing keep the figures of the last complete collection on their page and among the saved and dismissed ones. When the sweep fails, the first group and what the previous sweeps found make the collection of the day.
+The first group is published as soon as it is measured, and the second one joins it about two hours later. Until then the data is partial: the list is shorter, no rank change is shown, and the repositories that are still missing keep the figures of the last complete collection on their page and among the saved and dismissed ones. A sweep is only compared with the next one when it reached its end with at least 95% of the repositories GitHub counts. When it fails, the first group and what the previous sweeps found make the collection of the day.
 
 The app then receives the best 1,000 trending repositories, by their best rank in any window, and the 500 Emerging ones with the highest acceleration. [Suspect](#unusual-activity-compared-to-stars) repositories come on top and never take the place of another one.
 
@@ -117,7 +119,7 @@ Stars usually come with forks, issues, pull requests and watchers. Trends compar
 | Suspect | Few forks and at least two other signals                                                           | Hidden from All, For you and Emerging unless you show only them, README and website not shown, not shared |
 | Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                                                   |
 
-Neither level changes the trend score nor the acceleration. Suspect repositories are the first to leave the candidates when there are too many. On a card, tap the icon of the level to read its reasons.
+Neither level changes the trend score nor the acceleration. Suspect repositories are the first to leave the candidates when there are too many, and those that only the [sweep](#where-the-repositories-come-from) finds are not measured. On a card, tap the icon of the level to read its reasons.
 
 > [!IMPORTANT]
 > A level describes public counters. It proves nothing about a repository or its owner, and says nothing about the safety of its code. Honest projects can get one, such as new personal projects or repositories that people read rather than fork. Unusual repositories can also get none, because GitHub no longer shows who starred a repository and the other counters can be inflated too. A saved repository that is no longer in the collected data keeps the level it had when you saved it, and Trends does not show its README.

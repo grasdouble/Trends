@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SWEEP_LIMIT } from '@grasdouble/trends_core';
+
 import type { Collected } from './collect.ts';
 import type { FakeSearch } from './fake-search.ts';
 import type { StarSnapshot } from './movers.ts';
@@ -304,7 +306,7 @@ describe('collect', () => {
         { repositories: [swept(2), swept(3), swept(4)] }
       );
       const { trends, pool } = await runSweep(github, [sweptEntry(4)]);
-      expect(trends.repositories.map(({ id }) => id)).toEqual([1, 3]);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1]);
       expect(pool.map(({ id, bestScore }) => [id, bestScore > 0])).toEqual([
         [1, true],
         [4, true],
@@ -379,6 +381,62 @@ describe('collect', () => {
       expect(completed.trends).not.toHaveProperty('isPartial');
       expect(completed.trends.repositories.map(({ id }) => id)).toEqual([1]);
       expect(completed).toMatchObject({ pool, snapshot: null });
+    });
+
+    it('skips the Suspect movers without requesting their history, and fills their places', async () => {
+      const { github, historyRequests } = fakeGitHub(
+        { 1: {}, 2: { inactive: {} }, 3: {}, 4: { inactive: {} }, 5: {}, 6: {} },
+        { repositories: [swept(2, 9_000), swept(3, 8_000), swept(4, 7_000), swept(5, 6_000), swept(6, 5_000)] }
+      );
+      const { trends, pool, counts } = await runSweep(github, [], 2);
+      expect(historyRequests).toEqual([1, 3, 5]);
+      expect(trends.repositories.map(({ id }) => id)).toEqual([1, 3, 5]);
+      expect(pool.map(({ id }) => id)).toEqual([1, 3, 5]);
+      expect(counts).toMatchObject({ skippedSuspects: 2, eligible: 2, measured: 2 });
+    });
+
+    it('still measures 1,800 movers when more than a quarter of them are Suspect', async () => {
+      const ids = Array.from({ length: 2_600 }, (_, index) => index + 2);
+      const { github, historyRequests } = fakeGitHub(
+        { 1: {}, ...Object.fromEntries(ids.map((id) => [id, id % 7 < 2 ? { inactive: {} } : {}])) },
+        {
+          repositories: ids.map((id) => ({
+            ...swept(id, 10_000 - id),
+            createdAt: new Date(Date.parse(createdAt) + id * 1000).toISOString(),
+          })),
+        }
+      );
+      const { trends } = await runSweep(github, [], SWEEP_LIMIT);
+      expect(historyRequests).toHaveLength(1 + SWEEP_LIMIT);
+      expect(new Set(historyRequests).size).toBe(1 + SWEEP_LIMIT);
+      expect(trends.repositories.some(({ flag }) => flag)).toBe(false);
+    });
+
+    it('measures a mover that turned Suspect a last time, even far in the ranking', async () => {
+      const repositories = { 1: {}, 2: {}, 3: {}, 4: { inactive: {} } };
+      // 4 barely rises.
+      const sweep = { repositories: [swept(2, 9_000), swept(3, 8_000), swept(4, 60)] };
+      const known = [{ ...sweptEntry(2), bestScore: 99 }, { ...sweptEntry(3), bestScore: 98 }, sweptEntry(4)];
+      const first = await runSweep(fakeGitHub(repositories, sweep).github, known, 2);
+      expect(first.trends.repositories.map(({ id, flag }) => [id, flag?.level])).toEqual([
+        [1, undefined],
+        [4, 'suspect'],
+        [2, undefined],
+      ]);
+      expect(first.pool.map(({ id }) => id)).toEqual([1, 2]);
+
+      const next = fakeGitHub(repositories, sweep);
+      await runSweep(next.github, first.pool, 3);
+      expect(next.historyRequests).toEqual([1, 2, 3]);
+    });
+
+    it('tries again the next day when the last measure of a Suspect mover fails', async () => {
+      const { github } = fakeGitHub(
+        { 1: {}, 2: { inactive: {}, history: failing(404) } },
+        { repositories: [swept(2)] }
+      );
+      const { pool } = await runSweep(github, [sweptEntry(2)]);
+      expect(pool).toMatchObject([{ id: 1 }, { id: 2, bestScore: 9 }]);
     });
   });
 });

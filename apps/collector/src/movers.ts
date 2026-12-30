@@ -1,7 +1,11 @@
+import type { MeasuredRepository } from '@grasdouble/trends_core';
 import { computeTrendScore, EMERGING_THRESHOLDS } from '@grasdouble/trends_core';
 
+import type { GitHubClient } from './github-client.ts';
+import type { Metadata } from './metadata.ts';
 import type { PoolEntry } from './pool.ts';
 import type { SweptRepository } from './sweep.ts';
+import { fetchMetadata } from './metadata.ts';
 import { isRetained } from './pool.ts';
 
 const DAY_MS = 86_400_000;
@@ -33,15 +37,17 @@ type MoversInput = {
   /** Repositories that are already measured. */
   excludedIds: ReadonlySet<number>;
   now: Date;
-  limit: number;
 };
 
+/** Whether it was trending or **Emerging**, and not **Suspect**, when last measured. */
+export const isWorthKeeping = ({ bestScore, isEmerging = false }: PoolEntry) => bestScore > 0 || isEmerging;
+
 /**
- * The repositories of the sweep worth measuring, the most promising first. Takes turns between four rankings, as their
+ * The repositories of the sweep that seem worth measuring, the most promising first. Takes turns between four rankings, as their
  * values do not compare: the best estimated Trend scores and accelerations, then what the previous sweeps brought that
  * was trending or **Emerging** when last measured. The estimates only serve to choose.
  */
-export function selectMovers({ swept, snapshot, previous, excludedIds, now, limit }: MoversInput): PoolEntry[] {
+export function selectMovers({ swept, snapshot, previous, excludedIds, now }: MoversInput): PoolEntry[] {
   const previousById = new Map(previous.map((entry) => [entry.id, entry]));
   const estimates = estimateGains(swept, snapshot, now);
   const found = new Map(
@@ -74,11 +80,63 @@ export function selectMovers({ swept, snapshot, previous, excludedIds, now, limi
     for (const ranking of rankings) {
       const entry = ranking[rank];
       if (!entry || excludedIds.has(entry.id)) continue;
-      if (movers.size === limit) return [...movers.values()];
       movers.set(entry.id, entry);
     }
   }
   return [...movers.values()];
+}
+
+/** Most movers whose metadata is read, for each one to measure: many can be **Suspect** at once. */
+const MAX_EXAMINED_RATIO = 2;
+
+export type ChosenMovers = {
+  /** To measure, in this order. */
+  chosen: { entry: PoolEntry; repository: MeasuredRepository['repository'] }[];
+  /** Kept by a previous run, but impossible to read in this one. */
+  unread: PoolEntry[];
+  skippedSuspects: number;
+};
+
+/**
+ * Reads the metadata of the movers until there are enough to measure, in their order. **Suspect** ones are left out, as
+ * nobody sees them, except those that a previous run kept: they are measured a last time, before all others, for their flag
+ * to reach the published data and the past days.
+ */
+export async function chooseMovers(
+  github: GitHubClient,
+  movers: readonly PoolEntry[],
+  limit: number
+): Promise<ChosenMovers> {
+  const repositories: Metadata['repositories'] = new Map();
+  const ineligible: Metadata['ineligible'] = new Set();
+  const examine = async (entries: readonly PoolEntry[]) => {
+    const metadata = await fetchMetadata(github, entries);
+    for (const [id, repository] of metadata.repositories) repositories.set(id, repository);
+    for (const id of metadata.ineligible) ineligible.add(id);
+  };
+  const isSuspect = ({ id }: PoolEntry) => repositories.get(id)?.flag?.level === 'suspect';
+
+  const known = movers.filter(isWorthKeeping);
+  await examine(known);
+  const turnedSuspect = known.filter(isSuspect).slice(0, limit);
+
+  const others: PoolEntry[] = [];
+  let skippedSuspects = 0;
+  const missing = () => limit - turnedSuspect.length - others.length;
+  const end = Math.min(movers.length, limit * MAX_EXAMINED_RATIO);
+  for (let next = 0; next < end && missing() > 0;) {
+    const window = movers.slice(next, Math.min(next + missing(), end));
+    next += window.length;
+    await examine(window.filter((entry) => !isWorthKeeping(entry)));
+    others.push(...window.filter((entry) => repositories.has(entry.id) && !isSuspect(entry)));
+    skippedSuspects += window.filter((entry) => isSuspect(entry) && !isWorthKeeping(entry)).length;
+  }
+
+  return {
+    chosen: [...turnedSuspect, ...others].map((entry) => ({ entry, repository: repositories.get(entry.id)! })),
+    unread: known.filter(({ id }) => !repositories.has(id) && !ineligible.has(id)),
+    skippedSuspects,
+  };
 }
 
 /** `acceleration` is 0 for a repository that cannot be **Emerging**. */

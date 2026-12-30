@@ -318,7 +318,10 @@ function UnusualActivity() {
         <li>is hidden from All, For you and Emerging, unless you choose to show only Suspect ones;</li>
         <li>does not have its README, its website nor a Share button shown in Trends;</li>
         <li>is never listed among similar repositories;</li>
-        <li>is among the first to leave the candidates when there are too many, so it can stop being measured.</li>
+        <li>
+          is among the first to leave the candidates when there are too many, so it can stop being measured. One that
+          only the comparison of recent repositories finds is not measured at all, unless it was in Trends before.
+        </li>
       </ul>
       <h4>Caution</h4>
       <p>

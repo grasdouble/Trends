@@ -26,7 +26,7 @@ const retained = (id: number, bestScore: number, overrides: Partial<PoolEntry> =
   ...overrides,
 });
 const select = (input: Partial<Parameters<typeof selectMovers>[0]>) =>
-  selectMovers({ swept: [], snapshot: null, previous: [], excludedIds: new Set(), now, limit: 100, ...input });
+  selectMovers({ swept: [], snapshot: null, previous: [], excludedIds: new Set(), now, ...input });
 const ids = (entries: PoolEntry[]) => entries.map(({ id }) => id);
 
 describe('selectMovers', () => {
@@ -65,7 +65,6 @@ describe('selectMovers', () => {
     const repositories = [swept(1, 900, 10), swept(2, 9_000, 90), swept(3, 160, 90), swept(4, 400, 40)];
     const previous = snapshot(1, [1, 500], [2, 8_000], [3, 150], [4, 380]);
     expect(ids(select({ swept: repositories, snapshot: previous }))).toEqual([2, 3, 1, 4]);
-    expect(ids(select({ swept: repositories, snapshot: previous, limit: 2 }))).toEqual([2, 3]);
   });
 
   it('goes on with what previous sweeps found when the sweep failed, for up to 30 days', () => {

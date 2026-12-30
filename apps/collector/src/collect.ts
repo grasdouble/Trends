@@ -9,7 +9,7 @@ import { resolveNames, searchCandidates } from './discovery.ts';
 import { fetchHistories } from './histories.ts';
 import { errorMessage, warn } from './log.ts';
 import { fetchMetadata } from './metadata.ts';
-import { selectMovers, takeSnapshot } from './movers.ts';
+import { chooseMovers, isWorthKeeping, selectMovers, takeSnapshot } from './movers.ts';
 import { selectPool } from './pool.ts';
 import { sweepRepositories } from './sweep.ts';
 
@@ -137,21 +137,31 @@ async function measureMovers(
     previous: pool,
     excludedIds: new Set(pool.filter(({ fromSweep }) => !fromSweep).map(({ id }) => id)),
     now: startedAt,
-    limit,
   });
-  const batch = await measure(github, movers);
+  const { chosen, unread, skippedSuspects } = await chooseMovers(github, movers, limit);
+  const measured = await fetchHistories(
+    github,
+    chosen.map(({ repository }) => repository)
+  );
+  const batch: Batch = {
+    // Without those that could not be measured: a Suspect one keeps its state, for the next run to try again.
+    repositories: new Map(measured.map(({ repository }) => [repository.id, repository])),
+    eligible: [...chosen.map(({ entry }) => entry), ...unread],
+    measured,
+  };
   // The same complete days as in the first step.
   const trends = buildTrendsData(batch.measured, new Date(generatedAt));
   return {
     trends,
     // The sweep finds its repositories again: only those worth measuring whatever their next stars are kept.
-    pool: updateEntries(batch, trends).filter(({ bestScore, isEmerging }) => bestScore > 0 || isEmerging),
+    pool: updateEntries(batch, trends).filter(isWorthKeeping),
     snapshot: isComplete ? takeSnapshot(swept, startedAt) : null,
     counts: {
       swept: swept.length,
       movers: movers.length,
-      eligible: batch.eligible.length,
-      measured: batch.measured.length,
+      skippedSuspects,
+      eligible: chosen.length,
+      measured: measured.length,
     },
   };
 }

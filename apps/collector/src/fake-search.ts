@@ -1,5 +1,13 @@
 export type FakeSearch = readonly { id: number; stars: number; createdAt: string; pushedAt?: string }[];
 
+/** Parsing the same dates for every query would take most of the time of the tests. */
+const parsed = new Map<string, number>();
+function seconds(date: string): number {
+  const known = parsed.get(date) ?? Math.floor(Date.parse(date) / 1000);
+  parsed.set(date, known);
+  return known;
+}
+
 /** Answers a GraphQL search on creation, stars and push as GitHub does, with at most 1,000 results. Test only. */
 export function answerSearch(
   repositories: FakeSearch,
@@ -8,7 +16,6 @@ export function answerSearch(
   const [, from, to] = /created:(\S+?)\.\.(\S+)/.exec(query)!;
   const minStars = Number(/stars:>=(\d+)/.exec(query)![1]);
   const [, pushOperator, pushLimit] = /pushed:(>=|<)(\S+)/.exec(query) ?? [];
-  const seconds = (date: string) => Math.floor(Date.parse(date) / 1000);
   const matches = repositories.filter(({ stars, createdAt, pushedAt = createdAt }) => {
     if (stars < minStars || seconds(createdAt) < seconds(from!) || seconds(createdAt) > seconds(to!)) return false;
     if (!pushLimit) return true;
