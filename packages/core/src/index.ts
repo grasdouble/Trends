@@ -1,4 +1,4 @@
-export { GAIN_FLOORS, HISTORY_WEEKS, TREND_WINDOWS, WINDOW_DAYS, type TrendWindow } from './window.ts';
+export { GAIN_FLOORS, HISTORY_WEEKS, TREND_WINDOWS, USUAL_WEEKS, WINDOW_DAYS, type TrendWindow } from './window.ts';
 export { isDay } from './day.ts';
 export type {
   CollectedRepository,
@@ -14,7 +14,15 @@ export type {
   Trends,
   TrendsData,
 } from './repository.ts';
-export { computeFlag, type ActivitySignals, type Flag, type FlagLevel, type FlagReason } from './flag.ts';
+export {
+  computeFlag,
+  FLAG_THRESHOLDS,
+  SUSPECT_OTHER_SIGNALS,
+  type ActivitySignals,
+  type Flag,
+  type FlagLevel,
+  type FlagReason,
+} from './flag.ts';
 export {
   addFilter,
   hasFilters,
@@ -29,19 +37,22 @@ export {
   type Ranked,
 } from './filters.ts';
 export { selectSimilar } from './similar.ts';
-export { computeAcceleration, selectEmerging } from './emerging.ts';
+export { computeAcceleration, EMERGING_THRESHOLDS, selectEmerging } from './emerging.ts';
 export { createRankComparer, type RankChange } from './rank-change.ts';
 export {
   computeTrends,
+  computeTrendScore,
+  DAY_CLOSED_AFTER_HOURS,
   lastCompleteDay,
   gainOf,
   listDailyStars,
   measureTrend,
+  MIN_SCORED_STARS,
   type StarWeek,
   type TrendMeasure,
 } from './scoring.ts';
 export { isWebUrl } from './website.ts';
-export { buildTrendsData, type MeasuredRepository } from './trends-data.ts';
+export { buildTrendsData, POOL_LIMIT, type MeasuredRepository } from './trends-data.ts';
 export {
   addCriterion,
   DEFAULT_PROFILE,

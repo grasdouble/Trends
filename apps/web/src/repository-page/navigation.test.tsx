@@ -50,6 +50,8 @@ beforeEach(() => {
     if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus();
     else (document.activeElement as HTMLElement | null)?.blur();
   };
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  HTMLElement.prototype.hidePopover = vi.fn();
   HTMLElement.prototype.setPointerCapture = vi.fn();
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, 800));
   vi.stubGlobal('fetch', (url: string) => {
@@ -284,6 +286,98 @@ describe('history of a repository page', () => {
     expect(location.hash).toBe('#/repo/owner/r1');
     await back();
     expect(dialog()).toBeNull();
+  });
+});
+
+describe('history of How it works', () => {
+  const dialogs = () => [...document.querySelectorAll('dialog')];
+  const titles = () => dialogs().map((element) => element.querySelector('h2')?.textContent);
+  const why = (within: ParentNode) =>
+    settle(() => within.querySelector<HTMLElement>('a[href="#/how-it-works?section=unusual-activity"]')!.click());
+  const close = (element: Element) => element.querySelector<HTMLElement>('button[aria-label="Close"]')!.click();
+  const leave: [string, () => void][] = [
+    ['Back', () => history.back()],
+    ['the button', () => close(dialogs().at(-1)!)],
+    [
+      'Escape',
+      () =>
+        dialogs()
+          .at(-1)!
+          .dispatchEvent(new Event('cancel', { cancelable: true })),
+    ],
+  ];
+
+  it.each(leave)('opens at the levels from a card, whose list comes back with %s', async (_, act) => {
+    vi.mocked(scrollTo).mockClear();
+    await open('#/all?window=7d&search=owner');
+    const list = document.querySelector('ol');
+    const card = link(2).closest('article')!;
+    await why(card);
+    expect(titles()).toEqual(['How it works']);
+    expect(document.title).toBe('How it works · Trends');
+    expect(document.activeElement?.querySelector('h3')?.textContent).toBe('Suspect and Caution');
+    await travel(act);
+    expect(dialogs()).toEqual([]);
+    expect(location.hash).toBe('#/all?window=7d&search=owner');
+    expect(document.querySelector('ol')).toBe(list);
+    expect(document.activeElement).toBe(card.querySelector('button[popovertarget]'));
+    expect(scrollTo).not.toHaveBeenCalled();
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it.each(leave)('gives the repository page it was opened from back as it was with %s', async (_, act) => {
+    await open('#/all?search=owner');
+    await openPage(2);
+    await settle(() => button('Show README').click());
+    const page = dialog()!;
+    await why(page);
+    expect(titles()).toEqual(['owner/r2', 'How it works']);
+    await travel(act);
+    expect(dialogs()).toEqual([page]);
+    expect(page.textContent).toContain('Get it');
+    expect(location.hash).toBe('#/repo/owner/r2');
+    await travel(() => close(page));
+    expect(location.hash).toBe('#/all?search=owner');
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('stays over the same repository page after a reload', async () => {
+    await open('#/all?search=owner');
+    await openPage(2);
+    await why(dialog()!);
+    unmount();
+    await render();
+    expect(titles()).toEqual(['owner/r2', 'How it works']);
+    await back();
+    expect(titles()).toEqual(['owner/r2']);
+    await back();
+    expect(location.hash).toBe('#/all?search=owner');
+  });
+
+  it('is over the default list for a link', async () => {
+    await open('#/how-it-works?section=emerging');
+    expect(titles()).toEqual(['How it works']);
+    await travel(() => close(dialog()!));
+    expect(location.hash).toBe('#/');
+    expect(link(1)).not.toBeNull();
+    await back();
+    expect(history.state).toBe('before');
+  });
+
+  it('is left at once after moving through its contents', async () => {
+    await open('#/settings');
+    await settle(() => document.querySelector<HTMLElement>('main a[href="#/how-it-works"]')!.click());
+    for (const section of ['trend-score', 'emerging']) {
+      await settle(() =>
+        dialog()!.querySelector<HTMLElement>(`nav a[href="#/how-it-works?section=${section}"]`)!.click()
+      );
+      expect(location.hash).toBe(`#/how-it-works?section=${section}`);
+    }
+    await back();
+    expect(dialog()).toBeNull();
+    expect(location.hash).toBe('#/settings');
   });
 });
 

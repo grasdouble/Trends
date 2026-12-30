@@ -1,0 +1,41 @@
+.contents {
+  margin: 0 0 1em;
+}
+
+/* More specific than the lists and links of the text. */
+.contents .links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tall enough for a finger. */
+.contents .links a {
+  display: block;
+  padding-block: 0.5rem;
+}
+
+/* Not against the title of the dialog. */
+.section {
+  scroll-margin-top: var(--lufa-semantic-ui-spacing-default);
+}
+
+/* Only focused to tell where a link leads. */
+.section:focus {
+  outline: none;
+}
+
+.formula {
+  padding: var(--lufa-semantic-ui-spacing-snug);
+  border-radius: var(--lufa-semantic-ui-border-radius-small);
+  background: var(--lufa-semantic-ui-background-surface-raised);
+}
+
+.calculation {
+  white-space: nowrap;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

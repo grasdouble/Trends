@@ -21,6 +21,8 @@ A small repository gaining 200 stars therefore ranks above a huge one gaining as
 
 Windows only count complete days: the current day is never included. GitHub's days follow US Pacific time, so a day is complete at 08:00 UTC in winter and 07:00 UTC in summer. Trends counts it from 09:00 UTC.
 
+The app explains all of this on its **How it works** page, with the thresholds it really uses. Open it from the settings, from the name of the score on a card, or from **Why?** in the reasons of a [level](#unusual-activity-compared-to-stars). Going back returns to where you were.
+
 Two views show this ranking, always by descending trend score:
 
 - **All**: every trending repository, minus your excluded languages and topics and the repositories you dismissed.
@@ -96,7 +98,7 @@ Stars usually come with forks, issues, pull requests and watchers. Trends compar
 | Suspect | Few forks and at least two other signals                                                           | Hidden from All, For you and Emerging unless you show only them, README and website not shown, not shared |
 | Caution | Few forks and exactly one other signal, or enough forks but few issues, pull requests and watchers | Visible, with a warning                                                                                   |
 
-Neither level changes the trend score nor the acceleration.
+Neither level changes the trend score nor the acceleration. Suspect repositories are the first to leave the candidates when there are too many. On a card, tap the icon of the level to read its reasons.
 
 > [!IMPORTANT]
 > A level describes public counters. It proves nothing about a repository or its owner, and says nothing about the safety of its code. Honest projects can get one, such as new personal projects or repositories that people read rather than fork. Unusual repositories can also get none, because GitHub no longer shows who starred a repository and the other counters can be inflated too. A saved repository that is no longer in the collected data keeps the level it had when you saved it, and Trends does not show its README.

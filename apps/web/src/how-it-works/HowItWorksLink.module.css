@@ -1,0 +1,6 @@
+/* Tall enough for a finger, without moving what is around. */
+.link {
+  display: inline-block;
+  padding-block: 0.625rem;
+  margin-block: -0.625rem;
+}

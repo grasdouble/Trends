@@ -16,6 +16,15 @@
   margin: -0.375rem -0.625rem -0.375rem var(--lufa-semantic-ui-spacing-tight);
 }
 
+.header > .flag {
+  margin: -0.375rem 0;
+}
+
+/* The two buttons are beside each other: their own room is enough. */
+.header > .flag + div + .github {
+  margin-left: 0;
+}
+
 .title {
   display: flex;
   flex: 1;
@@ -94,6 +103,20 @@
   color: var(--lufa-semantic-interactive-link-default);
 }
 
+.measures .explained {
+  position: relative;
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+/* Large enough for a finger: covers the figure too. */
+.explained::after {
+  position: absolute;
+  inset: -0.25rem -0.25rem -1.75rem;
+  content: '';
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -156,7 +179,7 @@
 }
 
 .listed > .header .link,
-.listed > .header > .github {
+.listed > .header > :is(.github, .flag) {
   position: relative;
   z-index: 1;
 }
@@ -171,6 +194,10 @@
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+
+.open.flagged > .header {
+  --buttons-width: 7.25rem;
 }
 
 .open .title {
@@ -196,7 +223,7 @@
   vertical-align: middle;
 }
 
-.open > .header > :is(.github, .toggle) {
+.open > .header > :is(.flag, .github, .toggle) {
   grid-area: 1 / 1;
   align-self: start;
   justify-self: end;
@@ -204,6 +231,10 @@
 
 .open > .header > .github {
   margin-right: 1.25rem;
+}
+
+.open > .header > .flag {
+  margin-right: 4rem;
 }
 
 .card.row {
@@ -250,6 +281,18 @@
   position: absolute;
   inset: -0.375rem -0.25rem -0.125rem;
   content: '';
+}
+
+/* At the end of the cell of the title, so that the button and the figures stay aligned from one row to the next. */
+.row .flagMark {
+  display: flex;
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: end;
+}
+
+.row.flagged :is(.title, .summary) {
+  padding-right: calc(var(--lufa-component-shared-icon-size-xs) + var(--lufa-semantic-ui-spacing-tight));
 }
 
 /* The avatar already tells the owner: its name gives way first. */
@@ -355,6 +398,10 @@
     align-self: center;
     padding-left: 0;
     font-size: var(--lufa-semantic-typography-body-small);
+  }
+
+  .row.flagged .summary {
+    padding-right: 0;
   }
 
   .language,

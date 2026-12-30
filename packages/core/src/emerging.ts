@@ -5,13 +5,15 @@ import { createMatcher } from './profile.ts';
 import { completeDaysEnd, DAY_SECONDS, listDailyStars, measureTrend } from './scoring.ts';
 import { USUAL_WEEKS } from './window.ts';
 
-/** Stars 7 days ago from which a repository is no longer small. */
-const MAX_STARS_AT_START = 1_000;
-/** Also leaves at least 3 full weeks to tell what is usual. */
-const MIN_AGE_DAYS = 30;
-/** Below this usual week, a handful of stars would pass for an acceleration. */
-const MIN_USUAL = 10;
-const MIN_ACCELERATION = 2;
+export const EMERGING_THRESHOLDS = {
+  /** Stars 7 days ago from which a repository is no longer small. */
+  maxStarsAtStart: 1_000,
+  /** Also leaves at least 3 full weeks to tell what is usual. */
+  minAgeDays: 30,
+  /** Below this usual week, a handful of stars would pass for an acceleration. */
+  minUsual: 10,
+  minAcceleration: 2,
+};
 const WEEK_DAYS = 7;
 
 /** `undefined` when the repository is not **Emerging**. */
@@ -22,10 +24,10 @@ export function computeAcceleration(
 ): StarAcceleration | undefined {
   const created = Date.parse(createdOn) / 1000;
   const today = Date.parse(now.toISOString().slice(0, 10)) / 1000;
-  if (today - created < MIN_AGE_DAYS * DAY_SECONDS) return undefined;
+  if (today - created < EMERGING_THRESHOLDS.minAgeDays * DAY_SECONDS) return undefined;
 
   const { gain, starsAtStart } = measureTrend(stars, history, '7d', now);
-  if (starsAtStart >= MAX_STARS_AT_START) return undefined;
+  if (starsAtStart >= EMERGING_THRESHOLDS.maxStarsAtStart) return undefined;
 
   const dailyStars = listDailyStars(history, now, (USUAL_WEEKS + 1) * WEEK_DAYS);
   const start = completeDaysEnd(now) - dailyStars.length * DAY_SECONDS;
@@ -37,8 +39,8 @@ export function computeAcceleration(
   }
 
   const usual = median(weeks);
-  const acceleration = gain / Math.max(usual, MIN_USUAL);
-  return acceleration >= MIN_ACCELERATION ? { gain, usual, acceleration } : undefined;
+  const acceleration = gain / Math.max(usual, EMERGING_THRESHOLDS.minUsual);
+  return acceleration >= EMERGING_THRESHOLDS.minAcceleration ? { gain, usual, acceleration } : undefined;
 }
 
 /** @param values at least one */

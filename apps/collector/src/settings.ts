@@ -7,9 +7,6 @@ export const SETTINGS: Settings = {
   useTrendingPage: true,
 };
 
-/** Repositories measured per run: one REST request each, within the 1,000 per hour granted to `GITHUB_TOKEN`. */
-export const POOL_LIMIT = 900;
-
 /** Days a repository stays in the pool without being discovered again. */
 export const RETENTION_DAYS = 30;
 

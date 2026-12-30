@@ -16,6 +16,7 @@ import type { ToastMessage } from './ui/Toast.tsx';
 import styles from './App.module.css';
 import { usePastDay } from './data/usePastDay.ts';
 import { useTrendsData } from './data/useTrendsData.ts';
+import { HowItWorksPage } from './how-it-works/HowItWorksPage.tsx';
 import { DismissedPage } from './pages/DismissedPage.tsx';
 import { createFilterProfileActions } from './pages/filter-profile-actions.ts';
 import { RecommendationsPage } from './pages/RecommendationsPage.tsx';
@@ -60,7 +61,7 @@ const REFRESH_MESSAGES: Readonly<Record<RefreshOutcome, string>> = {
 export function App() {
   // Applies the stored color mode, or the one of the system, to the document.
   useTheme();
-  const { route, query, repository: openedRepository } = useAppLocation();
+  const { route, query, repository: openedRepository, howItWorks } = useAppLocation();
   const { userState, problem } = useUserState();
   const { trends, days, reload, refresh, isRefreshing } = useTrendsData();
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -82,7 +83,7 @@ export function App() {
   const page = viewOf(route) ? 'home' : route;
   const defaultView = hasTastes(userState.profile) ? 'for-you' : 'all';
   const view = viewOf(route) ?? defaultView;
-  const mainRef = usePageChange(page, openedRepository?.fullName);
+  const mainRef = usePageChange(page, howItWorks ? 'How it works' : openedRepository?.fullName);
   const latest = trends.status === 'ready' ? trends.data : undefined;
   const currentById = useMemo(() => {
     if (!latest) return undefined;
@@ -166,7 +167,7 @@ export function App() {
   const openedPastDay = isOpenedDayPublished ? (otherDay ?? pastDay) : null;
 
   const neighborRef = useRef<HTMLElement>(null);
-  useFocusAfterRepository(openedRepository !== null, neighborRef);
+  useFocusAfterOverlay(openedRepository !== null || howItWorks !== null, neighborRef);
   const dismissOpened = (repository: Repository) => {
     // The link that opened the page goes away with its card.
     const link = document.querySelector(`main h2 a[href="${window.location.hash}"]`);
@@ -270,7 +271,7 @@ export function App() {
         )}
         {route === 'settings' && <SettingsPage userState={userState} repositories={currentRepositories} />}
       </main>
-      <Toast message={openedRepository ? null : toast} onClose={closeToast} />
+      <Toast message={openedRepository || howItWorks ? null : toast} onClose={closeToast} />
       {openedRepository && (
         <RepositoryPage
           // Another repository starts over: scroll, focus and README.
@@ -291,8 +292,12 @@ export function App() {
           onDismiss={dismissOpened}
           onShare={shareRepositoryPage}
           onReload={reload}
-          toast={<Toast message={toast} onClose={closeToast} />}
+          toast={<Toast message={howItWorks ? null : toast} onClose={closeToast} />}
         />
+      )}
+      {/* After the repository page: it opens over it. */}
+      {howItWorks && (
+        <HowItWorksPage section={howItWorks.section} toast={<Toast message={toast} onClose={closeToast} />} />
       )}
     </div>
   );
@@ -348,7 +353,7 @@ function useTrendingLink(
  * The dialog gives the focus back to what opened it. When that is gone, or for a link that opened the app, the focus
  * goes to the element of this ref, or to the page.
  */
-function useFocusAfterRepository(isOpen: boolean, targetRef: RefObject<HTMLElement | null>) {
+function useFocusAfterOverlay(isOpen: boolean, targetRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!isOpen) return;
     return () => {
@@ -362,15 +367,15 @@ function useFocusAfterRepository(isOpen: boolean, targetRef: RefObject<HTMLEleme
 
 /**
  * Does what a browser does when loading another page: title, scroll and focus go back to the start.
- * @param openedName full name of the repository whose page is open over it
+ * @param openedTitle title of what is open over it
  */
-function usePageChange(page: Route, openedName: string | undefined) {
+function usePageChange(page: Route, openedTitle: string | undefined) {
   const mainRef = useRef<HTMLElement>(null);
   const previousPage = useRef(page);
   useEffect(() => {
-    const label = openedName ?? (page === 'home' ? undefined : PAGES.find(({ route }) => route === page)?.label);
+    const label = openedTitle ?? (page === 'home' ? undefined : PAGES.find(({ route }) => route === page)?.label);
     document.title = label ? `${label} · Trends` : 'Trends';
-  }, [page, openedName]);
+  }, [page, openedTitle]);
   useEffect(() => {
     if (previousPage.current === page) return;
     previousPage.current = page;

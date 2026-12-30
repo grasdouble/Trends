@@ -9,6 +9,9 @@ import type { StarWeek } from './scoring.ts';
 import { computeAcceleration } from './emerging.ts';
 import { computeTrends, listDailyStars } from './scoring.ts';
 
+/** Repositories measured per collection: one REST request each, within the 1,000 per hour granted to `GITHUB_TOKEN`. */
+export const POOL_LIMIT = 900;
+
 export type MeasuredRepository = {
   repository: Repository & RepositoryDetails & { createdOn: string };
   /** At least the `HISTORY_WEEKS` most recent weeks. */

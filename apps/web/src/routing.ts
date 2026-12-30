@@ -103,6 +103,36 @@ export function parseRepositoryHash(hash: string): RepositoryLocation | null {
   return { fullName, day: day !== null && isDay(day) ? day : null };
 }
 
+export const HOW_IT_WORKS_SECTIONS = [
+  'collection',
+  'trend-score',
+  'views',
+  'rank-change',
+  'emerging',
+  'unusual-activity',
+] as const;
+export type HowItWorksSection = (typeof HOW_IT_WORKS_SECTIONS)[number];
+
+/** The page that explains the ranking, opened over any other, a repository page included. */
+export type HowItWorksLocation = {
+  /** Null for the start of the page. */
+  section: HowItWorksSection | null;
+};
+
+const HOW_IT_WORKS_PATH = '#/how-it-works';
+
+export function howItWorksHref(section: HowItWorksSection | null): string {
+  return section === null ? HOW_IT_WORKS_PATH : `${HOW_IT_WORKS_PATH}?section=${section}`;
+}
+
+/** Null for any other page. An unknown section is left out. */
+export function parseHowItWorksHash(hash: string): HowItWorksLocation | null {
+  const [path, parameters = ''] = hash.split('?', 2);
+  if (path !== HOW_IT_WORKS_PATH) return null;
+  const section = new URLSearchParams(parameters).get('section');
+  return { section: HOW_IT_WORKS_SECTIONS.find((candidate) => candidate === section) ?? null };
+}
+
 /** The address of a page of the app, to share. */
 export const absoluteUrl = (href: string) => `${window.location.origin}${window.location.pathname}${href}`;
 
@@ -166,73 +196,112 @@ export function navigateTyping(hash: string) {
   notify();
 }
 
-/** The state of the history entry of a repository page: where it was opened from. */
-type RepositoryEntry = {
+/** The state of the history entry of a page opened over another: where it was opened from. */
+type OverlayEntry = {
   /** Hash of the page underneath. */
   list: string;
-  /** Entries to go back to reach that page: one more for each similar repository opened from another. */
+  /** Entries to go back to reach that page: one more for each page opened from another of them. */
   depth: number;
+  /** Hash of the repository page between the two, if any. */
+  repository?: string | null;
 };
 
-function readRepositoryEntry(): RepositoryEntry | null {
-  const state = window.history.state as Partial<RepositoryEntry> | string | null;
+function readOverlayEntry(): OverlayEntry | null {
+  const state = window.history.state as Partial<OverlayEntry> | string | null;
   return typeof state === 'object' && state?.list !== undefined && state.depth !== undefined
-    ? { list: state.list, depth: state.depth }
+    ? { list: state.list, depth: state.depth, repository: state.repository }
     : null;
 }
 
+function getHowItWorksHash(): string | null {
+  const { hash } = window.location;
+  return parseHowItWorksHash(hash) && hash;
+}
+
+/** The hash of the repository page on display, or of the one under How it works. */
 function getRepositoryHash(): string | null {
+  if (getHowItWorksHash() !== null) return readOverlayEntry()?.repository ?? null;
   const { hash } = window.location;
   return parseRepositoryHash(hash) && hash;
 }
 
-/** The hash of the page on display, or of the one under the repository page. */
+const isOverlayOpen = () => getHowItWorksHash() !== null || getRepositoryHash() !== null;
+
+/** The hash of the page on display, or of the one under those opened over it. */
 function getListHash(): string {
-  return getRepositoryHash() === null ? getHash() : (readRepositoryEntry()?.list ?? routeHref('home'));
+  return isOverlayOpen() ? (readOverlayEntry()?.list ?? routeHref('home')) : getHash();
 }
 
 /** Opens the page of a repository over the current one, or over the page of another repository. */
 export function openRepository(location: RepositoryLocation) {
-  const depth = getRepositoryHash() === null ? 0 : (readRepositoryEntry()?.depth ?? 0);
-  navigate(repositoryHref(location), { list: getListHash(), depth: depth + 1 } satisfies RepositoryEntry);
+  navigate(repositoryHref(location), {
+    list: getListHash(),
+    depth: (readOverlayEntry()?.depth ?? 0) + 1,
+  } satisfies OverlayEntry);
+}
+
+/** Opens How it works over whatever is on display, which stays as it is underneath. */
+export function openHowItWorks(section: HowItWorksSection | null) {
+  navigate(howItWorksHref(section), {
+    list: getListHash(),
+    depth: (readOverlayEntry()?.depth ?? 0) + 1,
+    repository: getRepositoryHash(),
+  } satisfies OverlayEntry);
 }
 
 /** Going back takes a moment: a second time would leave the app. */
 let isClosing = false;
 
-/** Goes back to the page underneath, whatever the number of repositories opened since. */
-export function closeRepository() {
-  const entry = readRepositoryEntry();
-  if (isClosing || !entry) return;
+function goBack(entries: number) {
+  if (isClosing) return;
   isClosing = true;
   window.addEventListener('popstate', () => (isClosing = false), { once: true });
-  window.history.go(-entry.depth);
+  window.history.go(-entries);
 }
 
-/** Gives a repository page opened from a link the default page underneath, to go back to. */
+/** Goes back to the page underneath, whatever the number of repositories opened since. */
+export function closeRepository() {
+  const entry = readOverlayEntry();
+  if (entry) goBack(entry.depth);
+}
+
+/** Goes back to what How it works was opened from: a repository page stays open. */
+export function closeHowItWorks() {
+  if (readOverlayEntry()) goBack(1);
+}
+
+/** Gives a repository page or How it works, opened from a link, the default page underneath, to go back to. */
 function insertListEntry() {
   const { hash } = window.location;
   const list = routeHref('home');
   window.history.replaceState(null, '', list);
-  window.history.pushState({ list, depth: 1 } satisfies RepositoryEntry, '', hash);
+  window.history.pushState({ list, depth: 1 } satisfies OverlayEntry, '', hash);
 }
 
 /** Hash routing: GitHub Pages only serves the root document. */
 export function useAppLocation(): AppLocation & {
   /** The repository whose page is open over the route. */
   repository: RepositoryLocation | null;
+  /** How it works, when it is open over all the rest. */
+  howItWorks: HowItWorksLocation | null;
 } {
   const listHash = useSyncExternalStore(subscribe, getListHash);
   const repositoryHash = useSyncExternalStore(subscribe, getRepositoryHash);
 
+  const howItWorksHash = useSyncExternalStore(subscribe, getHowItWorksHash);
+
   useEffect(() => {
-    if (repositoryHash !== null && !readRepositoryEntry()) insertListEntry();
-  }, [repositoryHash]);
+    if (isOverlayOpen() && !readOverlayEntry()) insertListEntry();
+  }, [repositoryHash, howItWorksHash]);
 
   const location = useMemo(() => parseHash(listHash), [listHash]);
   const repository = useMemo(
     () => (repositoryHash === null ? null : parseRepositoryHash(repositoryHash)),
     [repositoryHash]
   );
-  return { ...location, repository };
+  const howItWorks = useMemo(
+    () => (howItWorksHash === null ? null : parseHowItWorksHash(howItWorksHash)),
+    [howItWorksHash]
+  );
+  return { ...location, repository, howItWorks };
 }

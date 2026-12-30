@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Repository, UserState } from '@grasdouble/trends_core';
 import { Alert, Button, Text, useTheme } from '@grasdouble/lufa_design-system';
 
+import { HowItWorksLink } from '../how-it-works/HowItWorksLink.tsx';
 import { ImportButton } from '../profile/ImportButton.tsx';
 import { ProfileForm } from '../profile/ProfileForm.tsx';
 import { downloadUserState } from '../profile/user-state-file.ts';
@@ -63,6 +64,17 @@ export function SettingsPage({ userState, repositories }: SettingsPageProps) {
           <ImportButton userState={userState} onImported={() => setIsImported(true)} />
         </div>
         {isImported && <Alert variant="success">Your data has been imported.</Alert>}
+      </section>
+      <section className={styles.section}>
+        <Text as="h2" variant="h5" weight="semibold">
+          About the ranking
+        </Text>
+        <Text color="secondary">
+          Where the repositories come from, how they are ranked, and why some are Suspect or Caution.
+        </Text>
+        <div>
+          <HowItWorksLink>How it works</HowItWorksLink>
+        </div>
       </section>
     </div>
   );

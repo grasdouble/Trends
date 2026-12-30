@@ -24,19 +24,25 @@ export type ActivitySignals = {
   ownerCreatedAt: string | null;
 };
 
-const MIN_FORKS_PER_1000_STARS = 10;
-const MIN_CONTRIBUTIONS_PER_1000_STARS = 5;
-const MIN_WATCHERS_PER_1000_STARS = 0.5;
-const NEW_OWNER_MS = 30 * 86_400_000;
+/** A signal is there below these values. */
+export const FLAG_THRESHOLDS = {
+  forksPer1000Stars: 10,
+  contributionsPer1000Stars: 5,
+  watchersPer1000Stars: 0.5,
+  /** Age of the account of the owner when the repository was created. */
+  ownerAgeDays: 30,
+};
+/** Signals that make a repository **Suspect** when they come with few forks. */
+export const SUSPECT_OTHER_SIGNALS = 2;
 
 /** `undefined` when the activity matches the stars. */
 export function computeFlag(signals: ActivitySignals): Flag | undefined {
   const { stars, forks, contributions, watchers, createdAt, ownerCreatedAt } = signals;
   const isBelow = (count: number, minPer1000Stars: number) => count * 1000 < minPer1000Stars * stars;
 
-  const fewForks = isBelow(forks, MIN_FORKS_PER_1000_STARS);
-  const fewContributions = contributions !== null && isBelow(contributions, MIN_CONTRIBUTIONS_PER_1000_STARS);
-  const fewWatchers = isBelow(watchers, MIN_WATCHERS_PER_1000_STARS);
+  const fewForks = isBelow(forks, FLAG_THRESHOLDS.forksPer1000Stars);
+  const fewContributions = contributions !== null && isBelow(contributions, FLAG_THRESHOLDS.contributionsPer1000Stars);
+  const fewWatchers = isBelow(watchers, FLAG_THRESHOLDS.watchersPer1000Stars);
   const newOwner = ownerCreatedAt !== null && isNewOwner(Date.parse(createdAt) - Date.parse(ownerCreatedAt));
 
   const others: FlagReason[] = [];
@@ -45,12 +51,12 @@ export function computeFlag(signals: ActivitySignals): Flag | undefined {
   if (newOwner) others.push('new-owner');
 
   if (fewForks && others.length > 0) {
-    return { level: others.length >= 2 ? 'suspect' : 'caution', reasons: ['few-forks', ...others] };
+    return { level: others.length >= SUSPECT_OTHER_SIGNALS ? 'suspect' : 'caution', reasons: ['few-forks', ...others] };
   }
   return fewContributions && fewWatchers ? { level: 'caution', reasons: others } : undefined;
 }
 
 /** A negative age means that the repository was transferred to an account created after it. */
 function isNewOwner(ageMs: number): boolean {
-  return ageMs >= 0 && ageMs < NEW_OWNER_MS;
+  return ageMs >= 0 && ageMs < FLAG_THRESHOLDS.ownerAgeDays * 86_400_000;
 }

@@ -15,8 +15,9 @@ import { isLanguageFiltered, isTopicFiltered, toggleLanguage, toggleTopic } from
 
 import type { ListLayout } from '../storage/storage.ts';
 import { formatAcceleration, formatCompact, formatInteger, formatScore, GAIN_LABELS } from '../format.ts';
+import { HowItWorksLink } from '../how-it-works/HowItWorksLink.tsx';
 import { FilterBadge } from './FilterBadge.tsx';
-import { FlagDisclosure, FlagMark } from './FlagReasons.tsx';
+import { FlagButton, FlagMark } from './FlagReasons.tsx';
 import { GitHubLink } from './GitHubLink.tsx';
 import { OwnerAvatar } from './OwnerAvatar.tsx';
 import { RankChangeMark } from './RankChangeMark.tsx';
@@ -84,6 +85,7 @@ export function RepositoryCard({
     layout === 'rows' && styles.listed,
     layout === 'rows' && (isOpen ? styles.open : styles.row),
     ranking && styles.ranked,
+    flag && styles.flagged,
   ]
     .filter(Boolean)
     .join(' ');
@@ -111,10 +113,15 @@ export function RepositoryCard({
             )}
           </RepositoryLink>
         </Text>
+        {flag &&
+          (isRow ? (
+            <FlagMark flag={flag} className={styles.flagMark} />
+          ) : (
+            <FlagButton flag={flag} className={styles.flag} />
+          ))}
         <GitHubLink repository={repository} className={styles.github} />
         {isRow && (
           <div className={styles.summary}>
-            {flag && <FlagMark flag={flag} />}
             <span className={styles.language}>{language}</span>
             {ranking && (
               <>
@@ -149,7 +156,6 @@ export function RepositoryCard({
       </div>
       {!isRow && (
         <>
-          {flag && <FlagDisclosure flag={flag} />}
           {description && <Text className={styles.description}>{description}</Text>}
           {(language !== null || topics.length > 0) && (
             <Cluster as="ul" spacing="compact" className={styles.labels} aria-label="Language and topics">
@@ -205,7 +211,15 @@ export function RepositoryCard({
                   {ranking && (
                     <>
                       <div>
-                        <dt>{ranking.label}</dt>
+                        <dt>
+                          <HowItWorksLink
+                            section={ranking.section}
+                            className={styles.explained}
+                            aria-label={`${ranking.label}: how it works`}
+                          >
+                            {ranking.label}
+                          </HowItWorksLink>
+                        </dt>
                         <dd className={styles.score}>{ranking.score}</dd>
                       </div>
                       <div>
@@ -245,12 +259,14 @@ export function RepositoryCard({
 function describeRanking({ recommendation, emerging }: Pick<RepositoryCardProps, 'recommendation' | 'emerging'>) {
   if (recommendation) {
     const { rank, trend, window } = recommendation;
-    return { rank, window, label: 'Trend score', score: formatScore(trend.score), gain: trend.gain };
+    const score = formatScore(trend.score);
+    return { rank, window, section: 'trend-score' as const, label: 'Trend score', score, gain: trend.gain };
   }
   if (emerging) {
     const { acceleration, gain } = emerging.measure;
     const score = formatAcceleration(acceleration);
-    return { rank: emerging.rank, window: '7d' as const, label: 'Acceleration', score, gain };
+    const { rank } = emerging;
+    return { rank, window: '7d' as const, section: 'emerging' as const, label: 'Acceleration', score, gain };
   }
   return undefined;
 }

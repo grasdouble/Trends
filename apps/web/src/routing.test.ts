@@ -1,7 +1,15 @@
 import { expect, it } from 'vitest';
 
 import type { TrendingQuery } from './routing.ts';
-import { EMPTY_QUERY, parseHash, parseRepositoryHash, repositoryHref, trendingHref } from './routing.ts';
+import {
+  EMPTY_QUERY,
+  howItWorksHref,
+  parseHash,
+  parseHowItWorksHash,
+  parseRepositoryHash,
+  repositoryHref,
+  trendingHref,
+} from './routing.ts';
 
 it('reads back everything it writes in a link', () => {
   const query: TrendingQuery = {
@@ -76,4 +84,12 @@ it.each([
   '#/all',
 ])('takes "%s" for no repository', (hash) => {
   expect(parseRepositoryHash(hash)).toBeNull();
+});
+
+it('reads back the address of How it works, and leaves out an unknown section', () => {
+  for (const section of [null, 'emerging'] as const) {
+    expect(parseHowItWorksHash(howItWorksHref(section))).toEqual({ section });
+  }
+  expect(parseHowItWorksHash('#/how-it-works?section=nowhere')).toEqual({ section: null });
+  expect(parseHowItWorksHash('#/how-it-works/more')).toBeNull();
 });

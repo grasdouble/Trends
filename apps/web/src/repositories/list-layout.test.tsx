@@ -204,13 +204,15 @@ describe('compact list', () => {
 
 it('gives Suspect and Caution different shapes, in rows and on cards', async () => {
   userStateStore.update((state) => saveRepository(saveRepository(state, published[1]!), published[2]!));
-  const shapes = (label: string) =>
-    [...document.querySelectorAll(`article [role="img"][aria-label="${label}"] svg`)].map((icon) => icon.innerHTML);
+  const shapes = () =>
+    ['Suspect', 'Caution'].map(
+      (level) => document.querySelector(`article [role="img"][aria-label="${level}"] svg`)!.innerHTML
+    );
   await open('#/saved');
-  const onCards = shapes('Warning');
+  const onCards = shapes();
   expect(new Set(onCards).size).toBe(2);
   await click('Show as compact list');
-  expect([...shapes('Suspect'), ...shapes('Caution')]).toEqual(onCards);
+  expect(shapes()).toEqual(onCards);
 });
 
 describe('stars since saved', () => {

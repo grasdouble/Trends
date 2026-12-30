@@ -1,0 +1,40 @@
+/* Large enough for a finger. */
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  background: none;
+  cursor: pointer;
+}
+
+/* On a touch screen, it would stay after the tap. */
+@media (hover: hover) {
+  .button:hover {
+    background: color-mix(in srgb, var(--lufa-semantic-ui-text-secondary) 12%, transparent);
+  }
+}
+
+.button:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: calc(-1 * var(--lufa-component-shared-focus-outline-width));
+}
+
+.popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--lufa-semantic-ui-spacing-default);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--lufa-semantic-ui-border-strong);
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  background: var(--lufa-semantic-ui-background-surface-default);
+  box-shadow: var(--lufa-semantic-ui-shadow-large);
+  color: var(--lufa-semantic-ui-text-primary);
+}

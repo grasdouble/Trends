@@ -18,12 +18,13 @@ export const DAY_SECONDS = 86_400;
  * GitHub does not document when its days end. As measured in December 2026 they are US Pacific days: the one named
  * after a date ends the next day at 08:00 UTC in winter and 07:00 UTC in summer. This covers both, plus an hour.
  */
-const DAY_CLOSED_AFTER_SECONDS = 9 * 3_600;
-const MIN_SCORED_STARS = 100;
+export const DAY_CLOSED_AFTER_HOURS = 9;
+/** A repository with fewer stars at the start of a window is scored as if it had this many. */
+export const MIN_SCORED_STARS = 100;
 
 /** Unix seconds of the first day not closed yet. */
 export function completeDaysEnd(now: Date): number {
-  return Math.floor((now.getTime() / 1000 - DAY_CLOSED_AFTER_SECONDS) / DAY_SECONDS) * DAY_SECONDS;
+  return Math.floor((now.getTime() / 1000 - DAY_CLOSED_AFTER_HOURS * 3_600) / DAY_SECONDS) * DAY_SECONDS;
 }
 
 /** The last day that counts at this time, as `YYYY-MM-DD`. */
@@ -49,6 +50,11 @@ export function gainOf(dailyStars: readonly number[], window: TrendWindow): numb
   return dailyStars.slice(-WINDOW_DAYS[window]).reduce((sum, stars) => sum + stars, 0);
 }
 
+/** The **Trend score**: stars gained over a window, relative to the size at its start. */
+export function computeTrendScore(gain: number, starsAtStart: number): number {
+  return gain / Math.sqrt(Math.max(starsAtStart, MIN_SCORED_STARS));
+}
+
 /** Measures a window without applying its gain floor. `now` only serves to leave out the days not closed yet. */
 export function measureTrend(
   currentStars: number,
@@ -70,7 +76,7 @@ export function measureTrend(
   }
 
   const starsAtStart = Math.max(0, currentStars - gain - starsSinceWindowEnd);
-  return { gain, starsAtStart, score: gain / Math.sqrt(Math.max(starsAtStart, MIN_SCORED_STARS)) };
+  return { gain, starsAtStart, score: computeTrendScore(gain, starsAtStart) };
 }
 
 /** Trends of a repository in the windows where it reaches the gain floor; empty when it is not trending. */

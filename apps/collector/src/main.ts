@@ -2,10 +2,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { POOL_LIMIT } from '@grasdouble/trends_core';
+
 import type { PoolEntry } from './pool.ts';
 import { collect } from './collect.ts';
 import { GitHubClient } from './github-client.ts';
-import { POOL_LIMIT, SETTINGS } from './settings.ts';
+import { SETTINGS } from './settings.ts';
 import { fetchTrendingPage } from './trending-page.ts';
 
 const { values } = parseArgs({ options: { out: { type: 'string' }, limit: { type: 'string' } } });
