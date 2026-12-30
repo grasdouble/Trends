@@ -7,6 +7,7 @@ import { createUserState, dismissRepository, saveRepository } from '@grasdouble/
 
 import { App } from '../App.tsx';
 import { userStateStore } from '../storage/storage.ts';
+import { travel } from './travel.ts';
 
 const PAST = '2026-12-25';
 const SUSPECT: Flag = { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] };
@@ -93,12 +94,6 @@ const settle = (action: () => void) =>
   act(() => {
     action();
     return Promise.resolve();
-  });
-
-const travel = (action: () => void) =>
-  act(async () => {
-    action();
-    await new Promise((resolve) => setTimeout(resolve, 30));
   });
 
 async function open(hash: string) {

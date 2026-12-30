@@ -7,6 +7,7 @@ import { createUserState } from '@grasdouble/trends_core';
 
 import { App } from '../App.tsx';
 import { userStateStore } from '../storage/storage.ts';
+import { travel } from './travel.ts';
 
 const README_HTML = `<div id="readme" data-path="README.md"><article>
   <p><a href="https://example.com/">Get it</a> <a href="#usage">Usage</a></p>
@@ -75,13 +76,6 @@ const settle = (action: () => void) =>
   act(() => {
     action();
     return Promise.resolve();
-  });
-
-/** Lets the history move, which takes a few tasks, and further when the app moves it in turn. */
-const travel = (action: () => void = () => undefined) =>
-  act(async () => {
-    action();
-    await new Promise((resolve) => setTimeout(resolve, 30));
   });
 
 async function render() {
