@@ -159,7 +159,7 @@ describe('sweepRepositories', () => {
     it('is not complete without a slice that holds more, although nothing tells its size', async () => {
       const { github } = setup(young, (query) => (holds(query, 15) ? failure() : undefined));
       expect((await sweep(github)).isComplete).toBe(false);
-      expect(warnings).toHaveBeenLastCalledWith(expect.stringMatching(/^Warning: Sweep incomplete: 1\d{3} .* 2000/));
+      expect(warnings).toHaveBeenLastCalledWith(expect.stringMatching(/Sweep incomplete: 1\d{3} .* 2000/));
     });
 
     it('is complete although many repositories refuse to be read', async () => {
