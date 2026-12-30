@@ -28,6 +28,7 @@ import { LayoutButton } from '../repositories/LayoutButton.tsx';
 import { ReadmeButton, RemovalButton, SaveButton, ShareButton } from '../repositories/RepositoryActionButtons.tsx';
 import { RepositoryCard } from '../repositories/RepositoryCard.tsx';
 import { RepositoryList } from '../repositories/RepositoryList.tsx';
+import { SwipeableRepository } from '../repositories/SwipeableRepository.tsx';
 import { routeHref, trendingHref } from '../routing.ts';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
@@ -484,34 +485,38 @@ function Recommendations({
             // Saved or dismissed from a past day, a repository keeps its latest known details.
             const target = current ?? repository;
             const isSuspect = [repository, target].some(({ flag }) => flag?.level === 'suspect');
+            const isSaved = savedIds.has(repository.id);
+            // The stars of a repository that left the data are those of the day on display.
+            const savedOn = current ? undefined : generatedAt.slice(0, 10);
             return (
-              <RepositoryCard
+              <SwipeableRepository
                 layout={layout}
-                repository={repository}
-                recommendation={{
-                  rank,
-                  trend,
-                  window,
-                  rankChange:
-                    compareRank && previousDay
-                      ? { change: compareRank(repository.id, rank), since: previousDay.day }
-                      : undefined,
-                }}
-                collectedAt={generatedAt}
-                website={isSuspect ? undefined : current?.website}
-                filtering={{ filters, onChange: onFiltersChange }}
-                headerAction={!isSuspect && <ShareButton repository={target} actions={actions} />}
+                isSaved={isSaved}
+                onSave={() => actions.saveWithUndo(target, savedOn)}
+                onDismiss={() => actions.dismiss(target)}
               >
-                <SaveButton
-                  repository={target}
-                  actions={actions}
-                  isSaved={savedIds.has(repository.id)}
-                  // The stars of a repository that left the data are those of the day on display.
-                  savedOn={current ? undefined : generatedAt.slice(0, 10)}
-                />
-                <RemovalButton iconLeft="eye-off" label="Dismiss" repository={target} onRemove={actions.dismiss} />
-                {current && <ReadmeButton repository={current} actions={actions} />}
-              </RepositoryCard>
+                <RepositoryCard
+                  layout={layout}
+                  repository={repository}
+                  recommendation={{
+                    rank,
+                    trend,
+                    window,
+                    rankChange:
+                      compareRank && previousDay
+                        ? { change: compareRank(repository.id, rank), since: previousDay.day }
+                        : undefined,
+                  }}
+                  collectedAt={generatedAt}
+                  website={isSuspect ? undefined : current?.website}
+                  filtering={{ filters, onChange: onFiltersChange }}
+                  headerAction={!isSuspect && <ShareButton repository={target} actions={actions} />}
+                >
+                  <SaveButton repository={target} actions={actions} isSaved={isSaved} savedOn={savedOn} />
+                  <RemovalButton iconLeft="eye-off" label="Dismiss" repository={target} onRemove={actions.dismiss} />
+                  {current && <ReadmeButton repository={current} actions={actions} />}
+                </RepositoryCard>
+              </SwipeableRepository>
             );
           }}
         </RepositoryList>

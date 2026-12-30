@@ -1,0 +1,96 @@
+.item {
+  position: relative;
+  height: 100%;
+  /* What moves out of its place must not widen the page. */
+  overflow-x: clip;
+}
+
+/*
+ * The browser keeps the vertical scroll and the zoom, and leaves the rest to the swipe. Also on the content: an element
+ * that hides its overflow does not take this from its parents in every browser.
+ */
+.swipeable,
+.swipeable * {
+  touch-action: pan-y pinch-zoom;
+}
+
+.surface {
+  position: relative;
+  height: 100%;
+}
+
+.dragging {
+  user-select: none;
+}
+
+.feedback {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  font-size: var(--lufa-semantic-typography-caption);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.card > .feedback {
+  border-radius: var(--lufa-component-card-border-radius-md);
+}
+
+.dragging > .feedback {
+  visibility: visible;
+}
+
+.label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  align-items: center;
+  transform: translateY(-50%);
+}
+
+.save > .label,
+.saved > .label {
+  left: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.dismiss > .label {
+  right: var(--lufa-semantic-ui-spacing-compact);
+}
+
+.save {
+  background: var(--lufa-semantic-ui-background-success);
+  color: var(--lufa-semantic-ui-text-success);
+}
+
+.saved,
+.dismiss {
+  background: var(--lufa-semantic-ui-background-surface-active);
+  color: var(--lufa-semantic-ui-text-secondary);
+}
+
+.save.reached {
+  background: var(--lufa-semantic-interactive-action-success-default);
+  color: var(--lufa-semantic-interactive-action-success-on);
+}
+
+.dismiss.reached {
+  background: var(--lufa-semantic-ui-text-secondary);
+  color: var(--lufa-semantic-ui-background-surface-default);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .item:not(.dragging) > .surface {
+    transition: transform var(--lufa-semantic-ui-transition-duration-fast) ease-out;
+  }
+
+  /* Stays until the card is back. */
+  .item:not(.dragging) > .feedback {
+    transition: visibility 0s var(--lufa-semantic-ui-transition-duration-fast);
+  }
+
+  .reached > .label {
+    scale: 1.1;
+    transition: scale var(--lufa-semantic-ui-transition-duration-fast) ease-out;
+  }
+}

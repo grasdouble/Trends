@@ -15,6 +15,8 @@ import { userStateStore } from '../storage/storage.ts';
 export type RepositoryActions = {
   /** @param savedOn day of the stars, when they are not the current ones */
   save: (repository: Repository, savedOn?: string) => void;
+  /** Same, where no button tells that it is saved nor takes it back. */
+  saveWithUndo: (repository: Repository, savedOn?: string) => void;
   unsave: (repository: Repository) => void;
   dismiss: (repository: Repository) => void;
   restore: (repository: Repository) => void;
@@ -26,12 +28,23 @@ export function createRepositoryActions(
   showToast: (message: ToastMessage) => void,
   openReadme: (repository: Repository) => void
 ): RepositoryActions {
+  const save = (repository: Repository, savedOn = currentDay()) =>
+    userStateStore.update((state) => saveRepository(state, repository, savedOn));
   const unsave = ({ id }: Repository) => userStateStore.update((state) => unsaveRepository(state, id));
   const dismiss = (repository: Repository) => userStateStore.update((state) => dismissRepository(state, repository));
   const restore = ({ id }: Repository) => userStateStore.update((state) => restoreRepository(state, id));
+  /** Reads what is stored again: Undo must not take back what another tab has just done. */
+  const isIn = (list: 'saved' | 'dismissed', repository: Repository) => {
+    userStateStore.sync();
+    return userStateStore.getSnapshot().userState[list].some(({ id }) => id === repository.id);
+  };
   return {
-    save: (repository, savedOn = currentDay()) =>
-      userStateStore.update((state) => saveRepository(state, repository, savedOn)),
+    save,
+    saveWithUndo(repository, savedOn) {
+      if (isIn('saved', repository)) return;
+      save(repository, savedOn);
+      showToast({ text: `Saved ${repository.fullName}`, onUndo: () => unsave(repository) });
+    },
     unsave(repository) {
       // Undo brings back what was stored, with its stars, its date and its place, rather than what is on display.
       const { saved } = userStateStore.getSnapshot().userState;
@@ -44,6 +57,7 @@ export function createRepositoryActions(
       });
     },
     dismiss(repository) {
+      if (isIn('dismissed', repository)) return;
       dismiss(repository);
       showToast({ text: `Dismissed ${repository.fullName}`, onUndo: () => restore(repository) });
     },

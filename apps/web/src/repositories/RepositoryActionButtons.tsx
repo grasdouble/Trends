@@ -3,6 +3,7 @@ import { Button } from '@grasdouble/lufa_design-system';
 
 import type { RepositoryActions } from './repository-actions.ts';
 import { ShareIcon } from '../ui/ShareIcon.tsx';
+import { focusNeighbor } from './focus-neighbor.ts';
 
 type ActionButtonProps = {
   repository: Repository;
@@ -100,12 +101,4 @@ export function RemovalButton({
       {label}
     </Button>
   );
-}
-
-/** The button is about to disappear: hands the focus over to the next repository, or to the page. */
-function focusNeighbor(button: HTMLElement) {
-  const item = button.closest('ol > li');
-  const neighbor = item?.nextElementSibling ?? item?.previousElementSibling;
-  const target = neighbor?.querySelector<HTMLElement>('h2 a') ?? document.querySelector('main');
-  target?.focus({ preventScroll: true });
 }

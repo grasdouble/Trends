@@ -43,6 +43,8 @@ Saved and dismissed repositories have them too, as long as they are in the curre
 
 A button switches between cards and a compact list, with one row per repository showing its rank, language, trend score and stars gained. Tap a row to open its full card. This choice stays on your device.
 
+On a touch screen, you can also swipe a repository of All or For you, as a card or as a row: to the right to save it, to the left to dismiss it. Its background changes color once you have gone far enough, and a message lets you undo it. Swiping an already saved repository to the right changes nothing. Swipes that start at the edge of the screen are left to your phone.
+
 The address of the page holds the view, the window, the past day if any, the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 
 > [!NOTE]
