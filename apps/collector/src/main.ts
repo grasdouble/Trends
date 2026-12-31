@@ -6,11 +6,11 @@ import type { TrendsData } from '@grasdouble/trends_core';
 import { POOL_LIMIT, SWEEP_LIMIT } from '@grasdouble/trends_core';
 
 import type { Collected } from './collect.ts';
-import type { StarSnapshot } from './movers.ts';
 import type { PoolEntry } from './pool.ts';
 import { collectCandidates, completeCollection } from './collect.ts';
 import { GitHubClient } from './github-client.ts';
 import { COLLECTION_BUDGET_MS, SETTINGS, SWEEP_BUDGET_MS } from './settings.ts';
+import { addSnapshot, readSnapshots } from './snapshots.ts';
 import { fetchTrendingPage } from './trending-page.ts';
 
 const { values } = parseArgs({
@@ -33,7 +33,6 @@ if (!token) throw new Error('GITHUB_TOKEN is required');
 
 const trendsFile = join(out, 'trends.json');
 const poolFile = join(out, 'pool.json');
-const starsFile = join(out, 'stars.json');
 await mkdir(out, { recursive: true });
 
 // Two steps that only share files, so that the first result can be published in between.
@@ -53,22 +52,15 @@ if (step !== 'candidates') {
   const trends = await readState<TrendsData>(trendsFile);
   const pool = await readState<PoolEntry[]>(poolFile);
   if (!trends?.isPartial || !pool) throw new Error('No partial collection to complete');
+  // A chosen limit asks for a small and quick run.
+  const snapshots = values.limit === undefined ? await readSnapshots(out) : null;
   const { snapshot, ...collected } = await completeCollection({
     github: createClient(new Date(trends.generatedAt)),
     partial: { trends, pool },
-    // A chosen limit asks for a small and quick run.
-    sweep:
-      values.limit === undefined
-        ? {
-            snapshot: await readState<StarSnapshot>(starsFile),
-            limit: SWEEP_LIMIT,
-            budget: SWEEP_BUDGET_MS,
-            startedAt: new Date(),
-          }
-        : null,
+    sweep: snapshots && { snapshots, limit: SWEEP_LIMIT, budget: SWEEP_BUDGET_MS, startedAt: new Date() },
   });
   await writeCollected(collected);
-  if (snapshot) await writeFile(starsFile, JSON.stringify(snapshot));
+  if (snapshots && snapshot) await addSnapshot(out, snapshots, snapshot);
 }
 
 /** Both steps share the same time budget. */

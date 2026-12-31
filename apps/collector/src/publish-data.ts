@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { DayIndex, TrendsData } from '@grasdouble/trends_core';
 import { lastCompleteDay } from '@grasdouble/trends_core';
@@ -13,8 +13,8 @@ const NO_MATCHING_REF = 2;
 /** What git itself uses for `--unshallow`, which it refuses in a repository that is already complete. */
 const WHOLE_HISTORY = '--depth=2147483647';
 const DAY_MS = 86_400_000;
-/** What a run needs of the previous ones. `stars.json` is missing until a sweep completes. */
-const STATE_FILES = ['pool.json', 'stars.json'];
+/** What a run needs of the previous ones: files or directories. `stars.json` is the former single snapshot. */
+const STATE_PATHS = ['pool.json', 'stars', 'stars.json'];
 
 export type PublishOptions = {
   /** Directory of the web app data. */
@@ -23,13 +23,13 @@ export type PublishOptions = {
   days: number;
   /** Directory inside the repository. */
   cwd: string;
-  /** Whether to also write the state files of the `data` branch, which are for local collection only. */
+  /** Whether to also write the state of the `data` branch, star snapshots included, which is for local collection only. */
   state?: boolean;
 };
 
 /**
  * Writes the latest `trends.json` of the `data` branch, partial or not, one `days/<day>.json` per UTC day with a complete
- * collection and `days/index.json`, and with `state` the `STATE_FILES` of the latest run.
+ * collection and `days/index.json`, and with `state` the `STATE_PATHS` of the latest run.
  * @returns the published days, most recent first, or `null` when there is no `data` branch yet
  */
 export async function publishData({ out, days, cwd, state = false }: PublishOptions): Promise<string[] | null> {
@@ -58,10 +58,11 @@ export async function publishData({ out, days, cwd, state = false }: PublishOpti
   await mkdir(daysDirectory, { recursive: true });
   await writeFile(join(out, 'trends.json'), JSON.stringify(selectLatest(runs)));
   if (state) {
-    const available = git('ls-tree', '--name-only', tip).split('\n');
-    for (const file of STATE_FILES) {
-      if (available.includes(file)) await writeFile(join(out, file), git('show', `${tip}:${file}`));
-      else await rm(join(out, file), { force: true });
+    for (const path of STATE_PATHS) await rm(join(out, path), { recursive: true, force: true });
+    const files = git('ls-tree', '-r', '--full-tree', '--name-only', tip, '--', ...STATE_PATHS).split('\n');
+    for (const file of files.filter(Boolean)) {
+      await mkdir(dirname(join(out, file)), { recursive: true });
+      await writeFile(join(out, file), git('show', `${tip}:${file}`));
     }
   }
   for (const ranking of rankings) {

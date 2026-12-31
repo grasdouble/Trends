@@ -4,8 +4,8 @@ import { SWEEP_LIMIT } from '@grasdouble/trends_core';
 
 import type { Collected } from './collect.ts';
 import type { FakeSearch } from './fake-search.ts';
-import type { StarSnapshot } from './movers.ts';
 import type { PoolEntry } from './pool.ts';
+import type { StarSnapshot } from './snapshots.ts';
 import { collectCandidates, completeCollection } from './collect.ts';
 import { answerSearch } from './fake-search.ts';
 import { GitHubClient } from './github-client.ts';
@@ -263,7 +263,7 @@ describe('collect', () => {
         github,
         // The steps only share files.
         partial: JSON.parse(JSON.stringify({ trends, pool })) as Collected,
-        sweep: { snapshot: previousSnapshot, limit, budget: 60_000, startedAt },
+        sweep: { snapshots: [previousSnapshot], limit, budget: 60_000, startedAt },
       });
     const runSweep = async (github: GitHubClient, previousPool: PoolEntry[] = [], limit = 10) =>
       complete(github, await run(github, previousPool), limit);
@@ -340,13 +340,13 @@ describe('collect', () => {
       expect(snapshot).toBeNull();
     });
 
-    it('keeps a snapshot younger than 12 hours when the sweep is complete', async () => {
+    it('takes no snapshot when the latest one is younger than 12 hours', async () => {
       const { github } = fakeGitHub({ 1: {}, 2: {} }, { repositories: [swept(2)] });
       const young: StarSnapshot = { takenAt: '2026-12-28T00:00:00.000Z', stars: [[2, 4_000]] };
       const { snapshot } = await completeCollection({
         github,
         partial: JSON.parse(JSON.stringify(await run(github, []))) as Collected,
-        sweep: { snapshot: young, limit: 10, budget: 60_000, startedAt },
+        sweep: { snapshots: [previousSnapshot, young], limit: 10, budget: 60_000, startedAt },
       });
       expect(snapshot).toBeNull();
     });
@@ -387,7 +387,7 @@ describe('collect', () => {
       const completed = await completeCollection({
         github,
         partial: { trends, pool },
-        sweep: { snapshot: broken, limit: 10, budget: 60_000, startedAt },
+        sweep: { snapshots: [broken], limit: 10, budget: 60_000, startedAt },
       });
       expect(completed.trends).not.toHaveProperty('isPartial');
       expect(completed.trends.repositories.map(({ id }) => id)).toEqual([1]);
@@ -406,8 +406,8 @@ describe('collect', () => {
       expect(counts).toMatchObject({ skippedSuspects: 2, eligible: 2, measured: 2 });
     });
 
-    it('still measures 1,800 movers when more than a quarter of them are Suspect', async () => {
-      const ids = Array.from({ length: 2_600 }, (_, index) => index + 2);
+    it('still measures 2,200 movers when more than a quarter of them are Suspect', async () => {
+      const ids = Array.from({ length: 3_200 }, (_, index) => index + 2);
       const { github, historyRequests } = fakeGitHub(
         { 1: {}, ...Object.fromEntries(ids.map((id) => [id, id % 7 < 2 ? { inactive: {} } : {}])) },
         {

@@ -61,6 +61,21 @@ describe('GitHubClient', () => {
     expect(late.sleep).not.toHaveBeenCalled();
   });
 
+  it('tells the hourly budget left, whatever the one of the search', async () => {
+    const answer = (resource: string, limit: number, remaining: number) =>
+      Response.json([], {
+        headers: {
+          'x-ratelimit-resource': resource,
+          'x-ratelimit-limit': String(limit),
+          'x-ratelimit-remaining': String(remaining),
+        },
+      });
+    const { github } = setup(answer('core', 1000, 998), answer('search', 30, 29));
+    await github.get('/x');
+    await github.get('/search/repositories');
+    expect(github.hourlyBudget).toEqual({ limit: 1000, remaining: 998 });
+  });
+
   it('sends nothing after the deadline', async () => {
     const { github, fetch } = setup(ok());
     vi.setSystemTime((nowSeconds + 3600) * 1000);

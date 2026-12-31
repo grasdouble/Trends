@@ -35,12 +35,18 @@ export class GitHubClient {
   readonly #sleep: (ms: number) => Promise<void>;
   /** Shared by concurrent requests, so that a rate limit met by one pauses them all. */
   #pausedUntil = 0;
+  #hourlyBudget: { limit: number; remaining: number } | null = null;
 
   constructor({ token, deadline = Infinity, fetch = globalThis.fetch, sleep = wait }: ClientOptions) {
     this.#token = token;
     this.#deadline = deadline;
     this.#fetch = fetch;
     this.#sleep = sleep;
+  }
+
+  /** REST requests as of the latest response, `null` before the first one. The search has its own limit, left out. */
+  get hourlyBudget() {
+    return this.#hourlyBudget;
   }
 
   /**
@@ -79,6 +85,7 @@ export class GitHubClient {
           },
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
+        this.#readHourlyBudget(response.headers);
         if (response.ok) return await response.json();
 
         const body = await response.text();
@@ -103,6 +110,14 @@ export class GitHubClient {
       if (attempt >= MAX_ATTEMPTS) throw failure;
       await this.#sleep(1000 * 2 ** attempt);
     }
+  }
+
+  #readHourlyBudget(headers: Headers): void {
+    if (headers.get('x-ratelimit-resource') !== 'core') return;
+    this.#hourlyBudget = {
+      limit: Number(headers.get('x-ratelimit-limit')),
+      remaining: Number(headers.get('x-ratelimit-remaining')),
+    };
   }
 }
 

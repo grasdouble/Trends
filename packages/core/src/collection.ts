@@ -2,7 +2,7 @@
 export const POOL_LIMIT = 900;
 
 /** Repositories of the sweep measured per collection, on top of the others. */
-export const SWEEP_LIMIT = 1_800;
+export const SWEEP_LIMIT = 2_200;
 
 /** Repositories whose stars the sweep reads: those that match any of these. */
 export type SweepTier = {
@@ -19,6 +19,7 @@ export const SWEEP_TIERS: readonly SweepTier[] = [
   { minAgeDays: 0, maxAgeDays: 30, minStars: 50 },
   { minAgeDays: 30, maxAgeDays: 180, minStars: 50, lastPush: 'recent' },
   { minAgeDays: 30, maxAgeDays: 180, minStars: 100, lastPush: 'older' },
+  { minAgeDays: 180, maxAgeDays: 365, minStars: 300, lastPush: 'recent' },
 ];
 
 /** Most repositories published, **Suspect** ones aside: they come on top. */

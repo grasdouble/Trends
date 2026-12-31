@@ -57,19 +57,20 @@ The address of the page holds the view, the window and the past day if any (Emer
 Each day, the collector measures two groups of candidates:
 
 - **Up to 900 repositories of any age**, found through GitHub search, the [GitHub trending page](https://github.com/trending) and its previous runs.
-- **Up to 1,800 more, found by a sweep** of the recent repositories. It reads the star counts of all those listed below, compares them with the previous sweep, and picks the ones that seem to rise the fastest.
+- **Up to 2,200 more, found by a sweep** of the repositories under a year old. It reads the star counts of all those listed below, compares them with the sweeps of the last week, and picks the ones that seem to rise the fastest, over the last day or over the whole week.
 
-| Created            | Last push            | Minimum stars |
-| ------------------ | -------------------- | ------------- |
-| Under 30 days ago  | Any                  | 50            |
-| 30 to 180 days ago | Within 7 days        | 50            |
-| 30 to 180 days ago | More than 7 days ago | 100           |
+| Created             | Last push            | Minimum stars |
+| ------------------- | -------------------- | ------------- |
+| Under 30 days ago   | Any                  | 50            |
+| 30 to 180 days ago  | Within 7 days        | 50            |
+| 30 to 180 days ago  | More than 7 days ago | 100           |
+| 180 to 365 days ago | Within 7 days        | 300           |
 
 [Suspect](#unusual-activity-compared-to-stars) repositories that only the sweep finds are not measured: the next ones take their places. One that was trending or Emerging before is measured a last time, so that its level is known.
 
 The sweep only chooses what to measure: the gains and scores always come from GitHub's own daily star history.
 
-The first group is published a few minutes into the collection, as soon as it is measured, and the second one joins it typically about half an hour later. Until then the data is partial: the list is shorter, no rank change is shown, and the repositories that are still missing keep the figures of the last complete collection on their page and among the saved and dismissed ones. A sweep is only compared with the next one when it reached its end with at least 95% of the repositories GitHub counts. When it fails, the first group and what the previous sweeps found make the collection of the day.
+The first group is published a few minutes into the collection, as soon as it is measured, and the second one joins it typically about half an hour later. Until then the data is partial: the list is shorter, no rank change is shown, and the repositories that are still missing keep the figures of the last complete collection on their page and among the saved and dismissed ones. A sweep is only compared with the next ones when it reached its end with at least 95% of the repositories GitHub counts. When it fails, the first group and what the previous sweeps found make the collection of the day.
 
 The app then receives the best 1,000 trending repositories, by their best rank in any window, and the 500 Emerging ones with the highest acceleration. [Suspect](#unusual-activity-compared-to-stars) repositories come on top and never take the place of another one.
 
@@ -149,7 +150,7 @@ The app reads `apps/web/public/data`, which is not committed. To use the product
 pnpm data
 ```
 
-It fetches the latest `trends.json`, the past days, `pool.json` and `stars.json`, so that a local collection starts from the same candidate pool and the same star counts as production. It replaces any data you collected locally. Without network access or without a `data` branch, it fails or publishes nothing, and leaves your local data as it is.
+It fetches the latest `trends.json`, the past days, `pool.json` and the star counts of the last week in `stars/`, so that a local collection starts from the same candidate pool and the same star counts as production. It replaces any data you collected locally. Without network access or without a `data` branch, it fails or publishes nothing, and leaves your local data as it is.
 
 `pnpm dev` only starts the app and never touches the data.
 
@@ -159,7 +160,7 @@ Past days are optional: without `apps/web/public/data/days`, the app only shows 
 GITHUB_TOKEN=$(gh auth token) node apps/collector/src/main.ts --out apps/web/public/data --limit 50
 ```
 
-`--limit` accepts up to 900 repositories and skips the sweep. Without it, a run does both steps of production, which `--step candidates` and `--step sweep` run one at a time: about 2,700 API requests for the star histories and 500 GraphQL ones. It waits whenever the hourly budget of the token is exhausted.
+`--limit` accepts up to 900 repositories and skips the sweep. Without it, a run does both steps of production, which `--step candidates` and `--step sweep` run one at a time: about 3,100 API requests for the star histories and 500 GraphQL ones. It waits whenever the hourly budget of the token is exhausted.
 
 | Command          | Purpose                   |
 | ---------------- | ------------------------- |
@@ -171,15 +172,15 @@ GITHUB_TOKEN=$(gh auth token) node apps/collector/src/main.ts --out apps/web/pub
 
 ## Architecture
 
-| Path                               | Role                                                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/core`](packages/core)   | Data contract, scoring, ranking, Emerging rule and filtering. No network, no DOM                                                      |
-| [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json`, `pool.json` and `stars.json`. Also publishes the `data` branch for the web app |
-| [`apps/web`](apps/web)             | React app, reads `trends.json`                                                                                                        |
+| Path                               | Role                                                                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`packages/core`](packages/core)   | Data contract, scoring, ranking, Emerging rule and filtering. No network, no DOM                                                  |
+| [`apps/collector`](apps/collector) | Finds candidates, measures them, writes `trends.json`, `pool.json` and `stars/`. Also publishes the `data` branch for the web app |
+| [`apps/web`](apps/web)             | React app, reads `trends.json`                                                                                                    |
 
 The [Collect](.github/workflows/collect.yml) workflow is triggered every day by an external scheduler, which calls its `workflow_dispatch` endpoint with `only_if_needed`. The setup is in [docs/external-trigger](docs/external-trigger/README.md). GitHub's own schedule, at 12:47 and 15:47 UTC, is only a fallback, since GitHub can delay or drop scheduled runs. A run with `only_if_needed` or a scheduled one only collects when the day's data is still missing, and waits for a collection in progress to end first. A collection typically takes about half an hour, but it may wait for the API quota: `GITHUB_TOKEN` allows 1,000 requests an hour, and each measured repository takes one. It stops by itself after 150 minutes and publishes what it has.
 
-A collection stores its results on the `data` branch and deploys the site twice: with the usual candidates first, marked as partial (`isPartial`), then with those of the sweep. Both deployments belong to the same run, but nothing waits for the first one, so its failure stops neither the collection nor the second deployment. A run keeps its turn until its last deployment, so another one cannot start in between. Partial data does not count as the collection of the day: if the run stops there, the next run collects again. **Re-run failed jobs** can resume a failed sweep within an hour of the first data; after that, use **Re-run all jobs**. Each deployment derives the daily rankings of the last 90 days from the history of that branch: one file per UTC day, from the last complete run of that day. A day that stayed partial is left out, so ranks are never compared with it. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
+A collection stores its results on the `data` branch and deploys the site twice: with the usual candidates first, marked as partial (`isPartial`), then with those of the sweep. Both deployments belong to the same run, but nothing waits for the first one, so its failure stops neither the collection nor the second deployment. A run keeps its turn until its last deployment, so another one cannot start in between. Partial data does not count as the collection of the day: if the run stops there, the next run collects again. **Re-run failed jobs** can resume a failed sweep within an hour of the first data; after that, use **Re-run all jobs**. Each deployment derives the daily rankings of the last 90 days from the history of that branch: one file per UTC day, from the last complete run of that day. A day that stayed partial is left out, so ranks are never compared with it. The branch also holds the star counts of the sweeps of about a week, one file each in `stars/`, which are never deployed. A push to `main` also [deploys](.github/workflows/deploy.yml) the site, with the latest data.
 
 To stop reading the GitHub trending page, set `useTrendingPage` to `false` in [`settings.ts`](apps/collector/src/settings.ts).
 

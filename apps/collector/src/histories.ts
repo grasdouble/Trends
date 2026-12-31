@@ -39,5 +39,7 @@ export async function fetchHistories(
   await Promise.all(Array.from({ length: CONCURRENCY }, work));
 
   if (failures.length > 0) warn(`${failures.length} star histories failed, first error: ${failures[0]}`);
+  const budget = github.hourlyBudget;
+  if (budget) process.stdout.write(`REST requests left this hour: ${budget.remaining} of ${budget.limit}\n`);
   return measured;
 }

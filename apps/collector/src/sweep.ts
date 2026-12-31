@@ -42,6 +42,8 @@ export type Sweep = {
    * counts for each whole tier, before any slicing: a slice that cannot be read is still expected.
    */
   isComplete: boolean;
+  /** Whether a slice could not be read: a repository can then be absent whatever its stars. */
+  hasGaps: boolean;
 };
 
 /** Repositories created between two Unix times in seconds, both included. */
@@ -60,6 +62,7 @@ export async function sweepRepositories(github: GitHubClient, now: Date, deadlin
   const expected = new Map<SweepTier, number>();
   let refusedCount = 0;
   let isInterrupted = false;
+  let hasGaps = false;
 
   for (let slice = slices.shift(); slice; slice = slices.shift()) {
     try {
@@ -70,8 +73,10 @@ export async function sweepRepositories(github: GitHubClient, now: Date, deadlin
         isInterrupted = true;
         break;
       }
-      if (slice.isRetry) warn(`Sweep of "${toQuery(slice)}" skipped: ${errorMessage(error)}`);
-      else slices.push({ ...slice, isRetry: true });
+      if (slice.isRetry) {
+        warn(`Sweep of "${toQuery(slice)}" skipped: ${errorMessage(error)}`);
+        hasGaps = true;
+      } else slices.push({ ...slice, isRetry: true });
     }
   }
   if (refusals.size > 0) notice(`Sweep without the repositories it may not read: ${[...refusals].join(' ')}`);
@@ -80,7 +85,11 @@ export async function sweepRepositories(github: GitHubClient, now: Date, deadlin
   const total = [...expected.values()].reduce((sum, count) => sum + count, 0);
   const isCovered = expected.size === SWEEP_TIERS.length && reached >= total * MIN_COVERAGE;
   if (!isInterrupted && !isCovered) warn(`Sweep incomplete: ${reached} repositories out of ${total} or more`);
-  return { repositories: [...repositories.values()], isComplete: !isInterrupted && isCovered };
+  return {
+    repositories: [...repositories.values()],
+    isComplete: !isInterrupted && isCovered,
+    hasGaps: isInterrupted || hasGaps,
+  };
 
   /** @returns the smaller slices to read instead when this one is over the cap */
   async function readSlice(slice: Slice): Promise<Slice[]> {

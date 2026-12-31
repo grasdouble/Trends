@@ -50,18 +50,22 @@ describe('sweepRepositories', () => {
     expect(maxConcurrent()).toBe(1);
   });
 
-  it('keeps the thresholds of each age, up to 6 months', async () => {
+  it('keeps the thresholds of each age, up to a year', async () => {
     const { github } = setup([
       { id: 1, stars: 50, createdAt: daysAgo(29), pushedAt: daysAgo(20) },
       { id: 2, stars: 49, createdAt: daysAgo(29) },
       { id: 3, stars: 50, createdAt: daysAgo(31), pushedAt: daysAgo(6) },
       { id: 4, stars: 99, createdAt: daysAgo(31), pushedAt: daysAgo(8) },
       { id: 5, stars: 100, createdAt: daysAgo(179), pushedAt: daysAgo(8) },
-      { id: 6, stars: 9_999, createdAt: daysAgo(181) },
+      { id: 6, stars: 299, createdAt: daysAgo(181), pushedAt: daysAgo(1) },
       { id: 7, stars: 50, createdAt: daysAgo(30), pushedAt: daysAgo(1) },
+      { id: 8, stars: 300, createdAt: daysAgo(181), pushedAt: daysAgo(6) },
+      { id: 9, stars: 300, createdAt: daysAgo(364), pushedAt: daysAgo(6) },
+      { id: 10, stars: 9_999, createdAt: daysAgo(181), pushedAt: daysAgo(8) },
+      { id: 11, stars: 9_999, createdAt: daysAgo(366), pushedAt: daysAgo(1) },
     ]);
     const { repositories } = await sweep(github);
-    expect(repositories.map(({ id }) => id).sort()).toEqual([1, 3, 5, 7]);
+    expect(repositories.map(({ id }) => id).sort((a, b) => a - b)).toEqual([1, 3, 5, 7, 8, 9]);
   });
 
   it('tries a failing slice again after the others, then goes on without it', async () => {
@@ -71,7 +75,7 @@ describe('sweepRepositories', () => {
     ];
     const failure = () => Response.json({ data: { search: null }, errors: [{ message: 'Something went wrong' }] });
     const flaky = await sweep(setup(repositories, (_, requests) => (requests === 1 ? failure() : undefined)).github);
-    expect(flaky.isComplete).toBe(true);
+    expect(flaky).toMatchObject({ isComplete: true, hasGaps: false });
     expect(flaky.repositories.map(({ id }) => id).sort()).toEqual([1, 2]);
 
     const isYoung = (query: string) => !query.includes('pushed:');
@@ -142,7 +146,7 @@ describe('sweepRepositories', () => {
       return days < 29 && from! <= daysAgo(ageDays) && daysAgo(ageDays) <= to!;
     };
 
-    it('is complete without a slice that holds less than 5 % of the repositories', async () => {
+    it('is complete, but with gaps, without a slice that holds less than 5 % of the repositories', async () => {
       // A tier of its own, sliced because of its size.
       const old = Array.from({ length: 16_000 }, (_, index) => ({
         id: 10_000 + index,
@@ -150,10 +154,11 @@ describe('sweepRepositories', () => {
         createdAt: daysAgo(31 + index * (148 / 16_000)),
       }));
       const { github } = setup([...young, ...old], (query) => (holds(query, 100) ? failure() : undefined));
-      const { repositories, isComplete } = await sweep(github);
+      const { repositories, isComplete, hasGaps } = await sweep(github);
       expect(repositories.length).toBeLessThan(18_000);
       expect(repositories.length).toBeGreaterThan(17_100);
       expect(isComplete).toBe(true);
+      expect(hasGaps).toBe(true);
     });
 
     it('is not complete without a slice that holds more, although nothing tells its size', async () => {
@@ -214,7 +219,7 @@ describe('sweepRepositories', () => {
     expect(refused.queries).toHaveLength(4);
 
     const late = setup(repositories);
-    expect(await sweep(late.github, Date.now())).toEqual({ isComplete: false, repositories: [] });
+    expect(await sweep(late.github, Date.now())).toEqual({ isComplete: false, hasGaps: true, repositories: [] });
     expect(late.queries).toEqual([]);
   });
 });

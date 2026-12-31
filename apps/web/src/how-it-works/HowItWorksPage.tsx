@@ -123,7 +123,7 @@ function Collection() {
         </li>
         <li>
           Up to {formatInteger(SWEEP_LIMIT)} more recent ones. Trends compares the stars of the repositories below with
-          those of the day before, and picks the ones that seem to rise the fastest.
+          those they had the day before and up to a week before, and picks the ones that seem to rise the fastest.
         </li>
       </ul>
       <table>

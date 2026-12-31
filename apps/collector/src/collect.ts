@@ -3,14 +3,15 @@ import { buildTrendsData, capTrendsData } from '@grasdouble/trends_core';
 
 import type { GitHubClient } from './github-client.ts';
 import type { Metadata } from './metadata.ts';
-import type { StarSnapshot } from './movers.ts';
 import type { Candidate, PoolEntry } from './pool.ts';
+import type { StarSnapshot } from './snapshots.ts';
 import { resolveNames, searchCandidates } from './discovery.ts';
 import { fetchHistories } from './histories.ts';
 import { errorMessage, warn } from './log.ts';
 import { fetchMetadata } from './metadata.ts';
-import { chooseMovers, isWorthKeeping, selectMovers, shouldReplaceSnapshot, takeSnapshot } from './movers.ts';
+import { chooseMovers, isWorthKeeping, selectMovers } from './movers.ts';
 import { selectPool } from './pool.ts';
+import { shouldAddSnapshot, takeSnapshot } from './snapshots.ts';
 import { sweepRepositories } from './sweep.ts';
 
 /** Below this share of measured repositories, the previous data is better than the new one. */
@@ -71,8 +72,8 @@ export async function collectCandidates(options: CandidatesOptions): Promise<Col
 }
 
 type SweepOptions = {
-  /** The one of the last complete sweep. */
-  snapshot: StarSnapshot | null;
+  /** Those of the last complete sweeps, oldest first. */
+  snapshots: readonly StarSnapshot[];
   /** Repositories measured on top of the others. */
   limit: number;
   /** Longest duration, in milliseconds. */
@@ -94,7 +95,7 @@ type CompletionOptions = {
  */
 export async function completeCollection({ github, partial, sweep }: CompletionOptions): Promise<
   Collected & {
-    /** To compare the next sweep with; `null` without a complete sweep, or while the previous one is still young. */
+    /** To compare the next sweeps with; `null` without a complete sweep, or while the previous one is still young. */
     snapshot: StarSnapshot | null;
   }
 > {
@@ -128,12 +129,13 @@ export async function completeCollection({ github, partial, sweep }: CompletionO
 async function measureMovers(
   github: GitHubClient,
   { trends: { generatedAt }, pool }: CompletionOptions['partial'],
-  { snapshot, limit, budget, startedAt }: SweepOptions
+  { snapshots, limit, budget, startedAt }: SweepOptions
 ) {
-  const { repositories: swept, isComplete } = await sweepRepositories(github, startedAt, Date.now() + budget);
+  const sweep = await sweepRepositories(github, startedAt, Date.now() + budget);
+  const swept = sweep.repositories;
   const movers = selectMovers({
     swept,
-    snapshot,
+    snapshots,
     previous: pool,
     excludedIds: new Set(pool.filter(({ fromSweep }) => !fromSweep).map(({ id }) => id)),
     now: startedAt,
@@ -155,7 +157,7 @@ async function measureMovers(
     trends,
     // The sweep finds its repositories again: only those worth measuring whatever their next stars are kept.
     pool: updateEntries(batch, trends).filter(isWorthKeeping),
-    snapshot: isComplete && shouldReplaceSnapshot(snapshot, startedAt) ? takeSnapshot(swept, startedAt) : null,
+    snapshot: sweep.isComplete && shouldAddSnapshot(snapshots, startedAt) ? takeSnapshot(sweep, startedAt) : null,
     counts: {
       swept: swept.length,
       movers: movers.length,

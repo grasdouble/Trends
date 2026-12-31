@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -133,11 +133,13 @@ it('gets the whole history even when the branch was fetched with a depth of 1 be
   expect(await publish()).toEqual(['2026-12-28', '2026-12-27']);
 });
 
-it('writes the state files only when asked to, from the same commit as trends.json', async () => {
+it('writes the state, star snapshots included, only when asked to, from the same commit as trends.json', async () => {
   await collect(['2026-12-28T09:58:02.341Z', repository(1)]);
   git(origin, 'switch', 'data');
   await writeFile(join(origin, 'pool.json'), '[{"id":1}]');
   await writeFile(join(origin, 'stars.json'), '{"stars":[[1,2]]}');
+  await mkdir(join(origin, 'stars'));
+  await writeFile(join(origin, 'stars', '2026-12-28.json'), '{"stars":[[1,3]]}');
   git(origin, 'add', '--all');
   git(origin, 'commit', '--message=state');
   git(origin, 'switch', 'main');
@@ -149,10 +151,11 @@ it('writes the state files only when asked to, from the same commit as trends.js
   await publishData({ out, days: 90, cwd: clone, state: true });
   expect(await readFile(join(out, 'pool.json'), 'utf8')).toBe('[{"id":1}]');
   expect(await readFile(join(out, 'stars.json'), 'utf8')).toBe('{"stars":[[1,2]]}');
+  expect(await readFile(join(out, 'stars', '2026-12-28.json'), 'utf8')).toBe('{"stars":[[1,3]]}');
   expect(await read('trends.json')).toEqual(await read('days/2026-12-28.json'));
 });
 
-it('removes a local star snapshot that the data branch does not have', async () => {
+it('removes the local star snapshots that the data branch does not have', async () => {
   await collect(['2026-12-28T09:58:02.341Z', repository(1)]);
   git(origin, 'switch', 'data');
   await writeFile(join(origin, 'pool.json'), '[]');
@@ -161,6 +164,8 @@ it('removes a local star snapshot that the data branch does not have', async () 
   git(origin, 'switch', 'main');
   await publish();
   await writeFile(join(out, 'stars.json'), '{}');
+  await mkdir(join(out, 'stars'));
+  await writeFile(join(out, 'stars', '2026-12-27.json'), '{}');
 
   await publishData({ out, days: 90, cwd: clone, state: true });
   expect((await readdir(out)).sort()).toEqual(['days', 'pool.json', 'trends.json']);
