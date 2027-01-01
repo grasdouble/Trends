@@ -6,7 +6,22 @@
 }
 
 .caption {
+  display: grid;
   font-size: var(--lufa-semantic-typography-body-small);
+}
+
+/* The title keeps its room under the selected day, so that nothing moves. */
+.caption > * {
+  grid-area: 1 / 1;
+}
+
+.replaced {
+  opacity: 0;
+}
+
+.value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .chart {
@@ -34,10 +49,34 @@
 .curve {
   --curve-color: var(--lufa-semantic-interactive-link-default);
 
+  grid-area: 1 / 2;
   width: 100%;
   height: 10rem;
   /* The level of the best day. */
   border-top: 1px dashed var(--lufa-semantic-ui-border-default);
+}
+
+/* Over the whole curve: a day takes its full height. */
+.slider {
+  position: relative;
+  grid-area: 1 / 2;
+  /* The browser keeps the vertical scroll and the zoom. */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.slider:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: var(--lufa-component-shared-focus-outline-width);
+}
+
+.selected {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in srgb, var(--lufa-semantic-ui-text-secondary) 25%, transparent);
+  /* Forced colors drop the background and show this instead. */
+  outline: 1px solid transparent;
+  pointer-events: none;
 }
 
 .days {

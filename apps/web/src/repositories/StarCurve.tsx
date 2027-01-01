@@ -7,7 +7,8 @@ import styles from './StarCurve.module.css';
 
 /** In the units of the drawing, where a day is 1 wide. */
 const HEIGHT = 24;
-const GAP = 0.25;
+/** On the right of each bar. */
+export const GAP = 0.25;
 /** A day with a single star must differ from a day without any. */
 const MIN_BAR_HEIGHT = 1;
 /** Room for the line under the days, thicker under the highlighted ones: the color alone would not be enough. */

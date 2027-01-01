@@ -29,6 +29,7 @@ const repository = (id: number): TrendingRepository => ({
   topics: ['cli'],
   stars: 1_000,
   trends: { '7d': { gain: 100, score: 10 - id } },
+  dailyStars: [1, 0, 2],
   ...(FLAGS[id] && { flag: FLAGS[id] }),
 });
 
@@ -410,6 +411,16 @@ async function swipe(target: Element, points: Point[], init?: PointerEventInit) 
 const by = (x: number, y = 0): Point[] => [START, [START[0] + x / 2, START[1] + y / 2], [START[0] + x, START[1] + y]];
 
 describe('swipe on a repository page', () => {
+  it('leaves the star chart to the finger that goes through its days', async () => {
+    await open();
+    await openPage();
+    const chart = dialog()!.querySelector('[role="slider"]')!;
+    await swipe(chart, by(200), { buttons: 1 });
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.style.transform).toBe('');
+    expect(chart.getAttribute('aria-valuetext')).toBe('Dec 29, 2026: 2 new stars');
+  });
+
   const text = () => dialog()!.querySelector('article p')!;
   const code = () => dialog()!.querySelector('code')!;
   /** Gives the code block something to scroll. */

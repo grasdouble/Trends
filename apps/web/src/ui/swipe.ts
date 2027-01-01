@@ -34,7 +34,7 @@ export type SwipeHandlers = {
 
 /**
  * Follows the horizontal swipes of a single finger or pen on an element, whose `touch-action` must leave them to the
- * page. No click comes out of a swipe.
+ * page. No click comes out of a swipe, and none starts on a slider.
  * @returns stops it
  */
 export function trackSwipes(element: HTMLElement, { only, onMove, onEnd }: SwipeHandlers): () => void {
@@ -48,6 +48,8 @@ export function trackSwipes(element: HTMLElement, { only, onMove, onEnd }: Swipe
     if (!down.isPrimary) return;
     swallowsClick = false;
     if (down.pointerType === 'mouse' || down.button !== 0) return;
+    // It follows the finger itself.
+    if ((down.target as Element).closest('[role="slider"]')) return;
     if (down.clientX < EDGE || down.clientX > window.innerWidth - EDGE) return;
 
     const gesture = new AbortController();

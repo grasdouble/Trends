@@ -79,7 +79,7 @@ The app then receives the best 1,000 trending repositories, by their best rank i
 Tap the name of a repository to open its page over the list, or the GitHub icon next to it to open it on GitHub. The page shows:
 
 - Its description, all its topics and, if any, the reasons of its [level](#unusual-activity-compared-to-stars).
-- The stars gained on each of the last 30 complete days, with the gain and the trend score of each window. A window where it is not trending has no score. An [Emerging](#emerging) repository also has its acceleration.
+- The stars gained on each of the last 30 complete days, with the gain and the trend score of each window. Point at a day of the chart, tap it, slide a finger to it or use the arrow keys to see its date and its new stars. A window where it is not trending has no score. An [Emerging](#emerging) repository also has its acceleration.
 - Its forks, watchers, latest release, license, dates and website, and how many issues and pull requests it ever had, open or closed.
 - Its README, only when you ask for it: GitHub limits how many can be loaded per hour.
 - Up to 5 similar repositories of the current data, last: those that share the most topics, then those in the same language. Suspect repositories, your exclusions and the ones you dismissed are left out.
