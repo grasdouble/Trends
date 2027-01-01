@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId } from 'react';
 
 import styles from './PopoverButton.module.css';
+import popoverStyles from './usePopover.module.css';
+import { usePopover } from './usePopover.ts';
 
 /** Room left between the popover and the sides of the window, then the button, in pixels. */
 const MARGIN = 16;
@@ -18,14 +20,9 @@ export type PopoverButtonProps = {
   children: ReactNode;
 };
 
-/**
- * A button that shows a few lines over the page. The browser puts them above everything, whatever hides its overflow
- * around, and closes them on Escape, on a tap outside and when a dialog opens.
- */
+/** A button that shows a few lines over the page. */
 export function PopoverButton({ label, className = '', icon, children }: PopoverButtonProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const { buttonRef, popoverRef, close, onBeforeToggle, onToggle } = usePopover(place);
   const id = useId();
 
   useEffect(() => {
@@ -35,56 +32,7 @@ export function PopoverButton({ label, className = '', icon, children }: Popover
     const stop = (event: Event) => event.stopPropagation();
     popover.addEventListener('pointerdown', stop);
     return () => popover.removeEventListener('pointerdown', stop);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    // It would stay where it is while its button moves, or while the page changes.
-    const close = () => popoverRef.current?.hidePopover();
-    const types = ['scroll', 'resize', 'popstate'];
-    for (const type of types) window.addEventListener(type, close);
-    return () => {
-      for (const type of types) window.removeEventListener(type, close);
-    };
-  }, [isOpen]);
-
-  /** The tap that closes it does nothing else: it could open what is under the finger. */
-  useEffect(() => {
-    if (!isOpen) return;
-    const swallowClick = ({ target }: PointerEvent) => {
-      if (popoverRef.current?.contains(target as Node) || buttonRef.current?.contains(target as Node)) return;
-      const tap = new AbortController();
-      const options = { capture: true, signal: tap.signal };
-      window.addEventListener('pointerdown', () => tap.abort(), options);
-      window.addEventListener(
-        'click',
-        (event) => {
-          tap.abort();
-          // The keyboard clicks without any pointer.
-          if (event.detail === 0) return;
-          event.preventDefault();
-          event.stopPropagation();
-        },
-        options
-      );
-    };
-    document.addEventListener('pointerdown', swallowClick, true);
-    return () => document.removeEventListener('pointerdown', swallowClick, true);
-  }, [isOpen]);
-
-  /** Under the button or above it, wherever there is more room, and within the window. */
-  const place = (popover: HTMLElement) => {
-    if (!buttonRef.current) return;
-    const { top, bottom, right } = buttonRef.current.getBoundingClientRect();
-    const { clientWidth, clientHeight } = document.documentElement;
-    const width = Math.min(MAX_WIDTH, clientWidth - 2 * MARGIN);
-    const isBelow = clientHeight - bottom >= top;
-    popover.style.width = `${width}px`;
-    popover.style.left = `${Math.max(MARGIN, Math.min(right, clientWidth - MARGIN) - width)}px`;
-    popover.style.top = isBelow ? `${bottom + GAP}px` : 'auto';
-    popover.style.bottom = isBelow ? 'auto' : `${clientHeight - top + GAP}px`;
-    popover.style.maxHeight = `${(isBelow ? clientHeight - bottom : top) - GAP - MARGIN}px`;
-  };
+  }, [popoverRef]);
 
   return (
     <>
@@ -104,15 +52,13 @@ export function PopoverButton({ label, className = '', icon, children }: Popover
         popover="auto"
         role="group"
         aria-label={label}
-        className={styles.popover}
-        onBeforeToggle={(event) => {
-          if (event.newState === 'open') place(event.currentTarget);
-        }}
-        onToggle={(event) => setIsOpen(event.newState === 'open')}
+        className={`${popoverStyles.popover} ${styles.content}`}
+        onBeforeToggle={onBeforeToggle}
+        onToggle={onToggle}
         onClick={(event) => {
           if (!event.defaultPrevented) return;
           // The page about to open gives the focus back to what has it now.
-          event.currentTarget.hidePopover();
+          close();
           buttonRef.current?.focus({ preventScroll: true });
         }}
       >
@@ -120,4 +66,17 @@ export function PopoverButton({ label, className = '', icon, children }: Popover
       </div>
     </>
   );
+}
+
+/** Under the button or above it, wherever there is more room, and within the window. */
+function place(popover: HTMLElement, button: HTMLElement) {
+  const { top, bottom, right } = button.getBoundingClientRect();
+  const { clientWidth, clientHeight } = document.documentElement;
+  const width = Math.min(MAX_WIDTH, clientWidth - 2 * MARGIN);
+  const isBelow = clientHeight - bottom >= top;
+  popover.style.width = `${width}px`;
+  popover.style.left = `${Math.max(MARGIN, Math.min(right, clientWidth - MARGIN) - width)}px`;
+  popover.style.top = isBelow ? `${bottom + GAP}px` : 'auto';
+  popover.style.bottom = isBelow ? 'auto' : `${clientHeight - top + GAP}px`;
+  popover.style.maxHeight = `${(isBelow ? clientHeight - bottom : top) - GAP - MARGIN}px`;
 }

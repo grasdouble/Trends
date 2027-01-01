@@ -25,16 +25,6 @@
   outline-offset: calc(-1 * var(--lufa-component-shared-focus-outline-width));
 }
 
-.popover {
-  position: fixed;
-  inset: auto;
-  margin: 0;
+.content {
   padding: var(--lufa-semantic-ui-spacing-default);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--lufa-semantic-ui-border-strong);
-  border-radius: var(--lufa-semantic-ui-border-radius-default);
-  background: var(--lufa-semantic-ui-background-surface-default);
-  box-shadow: var(--lufa-semantic-ui-shadow-large);
-  color: var(--lufa-semantic-ui-text-primary);
 }

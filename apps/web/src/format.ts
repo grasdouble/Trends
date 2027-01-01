@@ -27,6 +27,8 @@ const dateFormat = new Intl.DateTimeFormat('en', {
 // A day is a UTC date, whatever the time zone of the user.
 const dayFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const shortDayFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const fullDayFormat = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' });
+const monthFormat = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const timeFormat = new Intl.DateTimeFormat('en', { timeStyle: 'short' });
 
 export const formatInteger = (value: number) => integerFormat.format(value);
@@ -36,9 +38,14 @@ export const formatAcceleration = (value: number) => `×${formatScore(value)}`;
 export const formatDateTime = (date: Date) => dateFormat.format(date);
 export const formatTime = (date: Date) => timeFormat.format(date);
 
+const DAY_FORMATS = { full: fullDayFormat, medium: dayFormat, short: shortDayFormat };
+
 /** @param day `YYYY-MM-DD` */
-export const formatDay = (day: string, length: 'medium' | 'short' = 'medium') =>
-  (length === 'short' ? shortDayFormat : dayFormat).format(new Date(day));
+export const formatDay = (day: string, length: keyof typeof DAY_FORMATS = 'medium') =>
+  DAY_FORMATS[length].format(new Date(day));
+
+/** @param month `YYYY-MM` */
+export const formatMonth = (month: string) => monthFormat.format(new Date(month));
 
 /** The day it is for the user, as `YYYY-MM-DD`. */
 export function currentDay(): string {

@@ -7,6 +7,7 @@ import { createUserState, dismissRepository, saveRepository } from '@grasdouble/
 
 import { App } from './App.tsx';
 import { userStateStore } from './storage/storage.ts';
+import { availableDays, dayButton, openCalendar, pickDay, stubPopovers } from './ui/calendar-fixtures.ts';
 
 const SUSPECT: Flag = { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] };
 const CAUTION: Flag = { level: 'caution', reasons: ['few-forks', 'new-owner'] };
@@ -286,18 +287,12 @@ describe.each([
 describe('past days', () => {
   const PAST = '2026-12-25';
   const OLDEST = '2026-12-22';
-  const select = () => document.querySelector<HTMLSelectElement>('select[aria-label="Day"]');
   const dayRequests = () => requests.flatMap((url) => url.split('data/days/')[1] ?? []);
   const publishDays = (...days: string[]) => (history['index.json'] = () => Response.json({ days }));
   const publishDay = (day: string, ...repositories: TrendingRepository[]) =>
     (history[`${day}.json`] = () => Response.json({ generatedAt: `${day}T09:00:00.000Z`, repositories }));
-  const pick = (day: string) =>
-    settle(() => {
-      select()!.value = day;
-      select()!.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-
   beforeEach(() => {
+    stubPopovers();
     published = [repository(1, 'latest'), repository(2, 'both')];
     publishDays('2026-12-27', PAST, OLDEST);
     publishDay(PAST, repository(2, 'both'), repository(3, 'past'), repository(4, 'suspect', SUSPECT));
@@ -306,27 +301,34 @@ describe('past days', () => {
 
   it('shows a day once picked, and only downloads the days on display and those before them', async () => {
     await open('#/all');
-    expect([...select()!.options].map(({ value }) => value)).toEqual(['', PAST, OLDEST]);
+    await openCalendar();
+    expect(availableDays()).toEqual([22, 25, 27]);
     expect(names()).toEqual(['owner/latest', 'owner/both']);
     expect(dayRequests()).toEqual(['index.json', `${PAST}.json`]);
 
-    await pick(PAST);
+    await pickDay(PAST);
     expect(names()).toEqual(['owner/both', 'owner/past']);
     expect(document.body.textContent).toContain('Past day: Dec 25, 2026');
+    expect(window.location.hash).toBe(`#/all?window=7d&day=${PAST}`);
     expect(document.body.textContent).toContain('2 repositories, 1 Suspect hidden');
     expect(new Set(dayRequests())).toEqual(new Set(['index.json', `${PAST}.json`, `${OLDEST}.json`]));
 
     await click('Back to latest');
     expect(names()).toEqual(['owner/latest', 'owner/both']);
     expect(document.body.textContent).not.toContain('Past day');
+
+    await pickDay(PAST);
+    await pickDay('2026-12-27');
+    expect(names()).toEqual(['owner/latest', 'owner/both']);
+    expect(window.location.hash).toBe('#/all?window=7d');
   });
 
   it('steps from one available day to the next, and stops at both ends', async () => {
     await open('#/all');
     await click('Next day');
-    expect(select()?.value).toBe('');
+    expect(dayButton()?.textContent).toBe('Latest (Dec 27)');
     await click('Previous day');
-    expect(select()?.value).toBe(PAST);
+    expect(dayButton()?.textContent).toBe('Dec 25, 2026');
     await click('Previous day');
     await click('Previous day');
     expect(names()).toEqual(['owner/oldest']);
@@ -352,13 +354,13 @@ describe('past days', () => {
       },
     }));
     await open('#/');
-    await pick(PAST);
+    await pickDay(PAST);
     expect(names()).toEqual(['owner/rust']);
   });
 
   it('saves and dismisses repositories, in the latest data or not', async () => {
     await open('#/all');
-    await pick(PAST);
+    await pickDay(PAST);
     await click('Save owner/past');
     await click('Dismiss owner/both');
     const { saved, dismissed } = userStateStore.getSnapshot().userState;
@@ -373,7 +375,7 @@ describe('past days', () => {
   ])('explains a %s day, which can be retried or left', async (_, respond, message) => {
     history[`${PAST}.json`] = respond;
     await open('#/all');
-    await pick(PAST);
+    await pickDay(PAST);
     expect(document.body.textContent).toContain(message);
     expect(names()).toEqual([]);
 
@@ -391,29 +393,29 @@ describe('past days', () => {
       url.endsWith(`${PAST}.json`) ? new Promise((resolve) => (release = resolve)) : answer(url)
     );
     await open('#/all');
-    await pick(PAST);
-    await pick(OLDEST);
+    await pickDay(PAST);
+    await pickDay(OLDEST);
     await settle(() => release(Response.json({ generatedAt, repositories: [repository(3, 'past')] })));
     expect(names()).toEqual(['owner/oldest']);
   });
 
-  it('updates the list of days on refresh, and keeps it when that fails', async () => {
+  it('updates the available days on refresh, and keeps it when that fails', async () => {
     await open('#/all');
     generatedAt = '2026-12-28T03:00:00.000Z';
     publishDays('2026-12-28', '2026-12-27', PAST);
     await click('Refresh');
-    const values = () => [...select()!.options].map(({ value }) => value);
-    expect(values()).toEqual(['', '2026-12-27', PAST]);
+    await openCalendar();
+    expect(availableDays()).toEqual([25, 27, 28]);
 
     delete history['index.json'];
     await click('Refresh');
-    expect(values()).toEqual(['', '2026-12-27', PAST]);
+    expect(availableDays()).toEqual([25, 27, 28]);
   });
 
   it('has no day to choose without history', async () => {
     history = {};
     await open('#/all');
-    expect(select()).toBeNull();
+    expect(dayButton()).toBeNull();
     expect(names()).toEqual(['owner/latest', 'owner/both']);
   });
 });

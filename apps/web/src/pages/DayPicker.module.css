@@ -16,22 +16,43 @@
   cursor: default;
 }
 
-/* iOS zooms in on fields whose text is smaller than 16px. */
-.select {
+.picker > .trigger {
+  display: flex;
   flex: 1;
+  gap: var(--lufa-semantic-ui-spacing-tight);
+  align-items: center;
+  justify-content: space-between;
   min-width: 0;
-  min-height: 2.5rem;
   padding-inline: var(--lufa-semantic-ui-spacing-compact);
   border: 1px solid var(--lufa-semantic-ui-border-default);
   border-radius: var(--lufa-semantic-ui-border-radius-default);
   background: var(--lufa-semantic-ui-background-surface-default);
   color: inherit;
   font: inherit;
-  font-size: 1rem;
-  text-overflow: ellipsis;
+  font-size: var(--lufa-semantic-typography-body-small);
+  cursor: pointer;
 }
 
-.select:focus-visible {
+.trigger:focus-visible {
   outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
   outline-offset: var(--lufa-component-shared-focus-outline-offset);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popover {
+  width: min(20.5rem, calc(100% - 1rem));
+  max-height: calc(100% - 1rem);
+  padding: var(--lufa-semantic-ui-spacing-tight);
+}
+
+/* Room for the longest day. */
+@media (max-width: 23.99rem) {
+  .picker > .trigger {
+    padding-inline: var(--lufa-semantic-ui-spacing-tight);
+  }
 }

@@ -7,6 +7,7 @@ import { createUserState, dismissRepository, saveRepository } from '@grasdouble/
 
 import { App } from '../App.tsx';
 import { userStateStore } from '../storage/storage.ts';
+import { dayButton } from '../ui/calendar-fixtures.ts';
 
 const SUSPECT: Flag = { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] };
 const PAST = '2026-12-25';
@@ -121,7 +122,6 @@ const enter = (value: string) =>
   });
 
 const windows = () => document.querySelector('[role="radiogroup"][aria-label="Window"]');
-const day = () => document.querySelector<HTMLSelectElement>('select[aria-label="Day"]');
 const measures = () => [...document.querySelectorAll('article:first-of-type dl')].at(0)?.textContent;
 
 describe('Emerging', () => {
@@ -132,7 +132,7 @@ describe('Emerging', () => {
     expect(count()).toBe('2 repositories, 1 Suspect hidden');
     expect(measures()).toBe('Acceleration×5.07-day gain+40Usual week12.5Total stars400');
     expect(windows()).toBeNull();
-    expect(day()).toBeNull();
+    expect(dayButton()).toBeNull();
     expect(document.querySelector('[title*="ranking of"]')).toBeNull();
     // The last 7 of 30 days.
     expect(document.querySelector('svg[role="img"] rect:last-of-type')?.getAttribute('x')).toBe('23');

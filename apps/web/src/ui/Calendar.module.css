@@ -1,0 +1,103 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Large enough for a finger. */
+.monthButton {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.monthButton[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The height of six weeks, so that changing the month does not resize it. */
+.calendar {
+  min-height: calc(2.75rem + 1.75rem + 6 * 2.75rem);
+}
+
+.grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.grid th {
+  height: 1.75rem;
+  padding: 0;
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-size: var(--lufa-semantic-typography-body-small);
+  font-weight: 500;
+}
+
+.grid td {
+  height: 2.75rem;
+  padding: 2px;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--lufa-semantic-ui-text-secondary);
+  border-radius: var(--lufa-semantic-ui-border-radius-default);
+  background: none;
+  color: var(--lufa-semantic-ui-text-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* A tap between two days counts too. */
+.day::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
+
+/* On a touch screen, it would stay after the tap. */
+@media (hover: hover) {
+  .day:hover {
+    background: color-mix(in srgb, var(--lufa-semantic-ui-text-secondary) 16%, transparent);
+  }
+}
+
+/* Without a frame nor bold digits: the color is not alone to tell. */
+.day[aria-disabled='true'] {
+  border-color: transparent;
+  background: none;
+  color: var(--lufa-semantic-ui-text-secondary);
+  font-weight: 400;
+  opacity: 0.6;
+  cursor: default;
+}
+
+.day[aria-current] {
+  border-color: var(--lufa-semantic-interactive-action-primary-default);
+  background: var(--lufa-semantic-interactive-action-primary-default);
+  color: var(--lufa-semantic-interactive-action-primary-on);
+}
+
+.day:focus-visible {
+  outline: var(--lufa-component-shared-focus-outline-width) solid var(--lufa-component-shared-focus-outline-color);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.check {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 0.625rem;
+  height: 0.625rem;
+}
