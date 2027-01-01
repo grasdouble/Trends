@@ -40,6 +40,7 @@ const repository = (id: number, details: Partial<TrendingRepository> = {}): Tren
 let published: TrendingRepository[];
 let emerging: EmergingRepository[] | undefined;
 let past: TrendingRepository[];
+let pastEmerging: EmergingRepository[] | undefined;
 let generatedAt: string;
 let isPartial: true | undefined;
 let failing: boolean;
@@ -61,6 +62,7 @@ beforeEach(() => {
   published = [repository(1, DETAILS), repository(2)];
   emerging = undefined;
   past = [];
+  pastEmerging = undefined;
   generatedAt = '2026-12-27T10:00:00.000Z';
   isPartial = undefined;
   failing = false;
@@ -75,9 +77,13 @@ beforeEach(() => {
     if (file === 'trends.json')
       return Promise.resolve(Response.json({ generatedAt, isPartial, repositories: published, emerging }));
     if (file === 'days/index.json')
-      return Promise.resolve(Response.json({ days: isPartial ? [PAST] : ['2026-12-27', PAST] }));
+      return Promise.resolve(
+        Response.json({ days: isPartial ? [PAST] : ['2026-12-27', PAST], emergingDays: pastEmerging && [PAST] })
+      );
     if (file === `days/${PAST}.json`)
-      return Promise.resolve(Response.json({ generatedAt: `${PAST}T10:00:00.000Z`, repositories: past }));
+      return Promise.resolve(
+        Response.json({ generatedAt: `${PAST}T10:00:00.000Z`, repositories: past, emerging: pastEmerging })
+      );
     return Promise.resolve(new Response('', { status: 404 }));
   });
   localStorage.clear();
@@ -277,6 +283,56 @@ describe('a past day', () => {
     expect(externalLinks()).toEqual(['https://github.com/owner/r9']);
     await click('Save owner/r9');
     expect(stored().saved).toMatchObject([{ id: 9, stars: 300, savedOn: PAST }]);
+  });
+
+  describe('of Emerging', () => {
+    const measure = { gain: 40, usual: 12.5, acceleration: 3.2 };
+    const pastOnly = (details: Partial<TrendingRepository> = {}): EmergingRepository => {
+      const { trends: _, ...rest } = repository(5, { ...DETAILS, stars: 250, ...details });
+      return { ...rest, emerging: measure };
+    };
+
+    it('has a repository that is only Emerging, from the list and from its shared address', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      vi.stubGlobal('navigator', { userAgent: '', clipboard: { writeText } });
+      pastEmerging = [pastOnly()];
+      published.push(repository(5));
+      await open(`#/emerging?day=${PAST}`);
+      await settle(() => document.querySelector<HTMLElement>('main h2 a')!.click());
+      const address = `#/repo/owner/r5?day=${PAST}`;
+      expect(location.hash).toBe(address);
+      await click('Share');
+      expect(writeText).toHaveBeenCalledWith(`${location.origin}/${address}`);
+      unmount();
+
+      await open(address);
+      expect(text()).toContain('Past day: Dec 25, 2026');
+      expect(text()).toContain('250 stars in total');
+      expect(text()).toContain('acceleration×3.2');
+      expect(windows().map(([, , score]) => score)).toEqual(Array(4).fill('Not trending'));
+      expect(button('Show README')).toBeDefined();
+    });
+
+    it('has both measures of a repository that was trending too', async () => {
+      pastEmerging = [{ ...repository(1, { stars: 700 }), emerging: measure }];
+      await open(`#/repo/owner/r1?day=${PAST}`);
+      expect(windows()).toEqual([['7 days', '+90', '9.0']]);
+      expect(text()).toContain('acceleration×3.2');
+    });
+
+    it.each([
+      ['that day', SUSPECT, undefined],
+      ['since', undefined, SUSPECT],
+    ])('does not offer the README of a repository that is Suspect %s', async (_, flagThen, flagNow) => {
+      pastEmerging = [pastOnly({ flag: flagThen })];
+      published.push(repository(5, { flag: flagNow }));
+      await open(`#/repo/owner/r5?day=${PAST}`);
+      expect(text()).toContain('250 stars in total');
+      expect(text()).toContain('Suspect: unusual activity compared to stars');
+      expect(button('Show README')).toBeUndefined();
+      expect(button('Share')).toBeUndefined();
+      expect(externalLinks()).toEqual(['https://github.com/owner/r5']);
+    });
   });
 
   it.each([

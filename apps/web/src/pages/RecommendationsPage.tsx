@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -36,7 +35,6 @@ import { InstallHint } from '../install/InstallHint.tsx';
 import { LayoutButton } from '../repositories/LayoutButton.tsx';
 import { absoluteUrl, routeHref, trendingHref } from '../routing.ts';
 import { EmptyState } from '../ui/EmptyState.tsx';
-import { RefreshIcon } from '../ui/RefreshIcon.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { ShareIcon } from '../ui/ShareIcon.tsx';
 import { Tabs } from '../ui/Tabs.tsx';
@@ -71,7 +69,7 @@ export type RecommendationsPageProps = {
   trends: TrendsDataState;
   /** Repositories of the latest data; undefined until it is loaded. */
   currentById: ReadonlyMap<number, CurrentRepository> | undefined;
-  /** Most recent first; empty without history. */
+  /** Those that the view has, most recent first; empty without history. */
   pastDays: readonly string[];
   /** The past day on display; `null` for the latest. */
   pastDay: PastDay | null;
@@ -79,7 +77,7 @@ export type RecommendationsPageProps = {
   previousDay: PastDay | null;
   /** A past day is asked for, but the published days are not known yet. */
   isDayPending: boolean;
-  /** The past day asked for when it is not published: the latest one is on display instead. */
+  /** The past day asked for when the view does not have it: the latest one is on display instead. */
   unavailableDay: string | null;
   onUnavailableDayClose: () => void;
   onReload: () => void;
@@ -109,17 +107,6 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
   const isSearchOpen = isSearchOpened || search !== '';
   const ranking =
     isDayPending && trends.status === 'ready' ? { status: 'loading' as const } : (pastDay?.ranking ?? trends);
-
-  /** Not disabled while refreshing: that would drop the keyboard focus. */
-  const refreshProps = {
-    appearance: 'outline',
-    variant: 'neutral',
-    size: 'sm',
-    className: styles.smallButton,
-    'aria-disabled': isRefreshing,
-    onClick: onRefresh,
-  } as const;
-  const refreshLabel = isRefreshing ? 'Refreshing…' : 'Refresh';
 
   const openSearch = () => {
     // iOS only shows the keyboard when the field gets the focus during the tap.
@@ -215,7 +202,7 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
               onChange={(newWindow) => onChange({ window: newWindow })}
             />
           )}
-          {view !== 'emerging' && trends.status === 'ready' && (
+          {trends.status === 'ready' && (
             <div className={styles.data}>
               {pastDays.length > 0 && (
                 <DayPicker
@@ -225,7 +212,17 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
                   onChange={(day) => onChange({ day })}
                 />
               )}
-              <Button {...refreshProps}>{refreshLabel}</Button>
+              <Button
+                appearance="outline"
+                variant="neutral"
+                size="sm"
+                className={styles.smallButton}
+                // Not disabled: that would drop the keyboard focus.
+                aria-disabled={isRefreshing}
+                onClick={onRefresh}
+              >
+                {isRefreshing ? 'Refreshing…' : 'Refresh'}
+              </Button>
             </div>
           )}
           {isSearchOpen && (
@@ -264,7 +261,8 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
           {unavailableDay !== null && (
             <Alert variant="warning" className={`${styles.wide} ${styles.pastDay}`}>
               <span className={styles.notice}>
-                The ranking of {formatDay(unavailableDay)} is not available. This is the latest one.
+                The {view === 'emerging' && 'Emerging '}ranking of {formatDay(unavailableDay)} is not available. This is
+                the latest one.
               </span>
               <Button
                 appearance="ghost"
@@ -286,11 +284,6 @@ export function RecommendationsPage(props: RecommendationsPageProps) {
               {...viewProps}
               generatedAt={ranking.data.generatedAt}
               emerging={ranking.data.emerging}
-              action={
-                <Button {...refreshProps} title={refreshLabel} aria-label={refreshLabel}>
-                  <RefreshIcon />
-                </Button>
-              }
             />
           ) : (
             <Recommendations
@@ -367,7 +360,7 @@ function TrendsStatus({ status, onReload }: { status: 'loading' | 'missing' | 'e
   );
 }
 
-type ViewProps = Omit<RankedViewProps<Recommendation>, 'items' | 'texts' | 'listKey' | 'getMeasures' | 'action'>;
+type ViewProps = Omit<RankedViewProps<Recommendation>, 'items' | 'texts' | 'listKey' | 'getMeasures'>;
 
 function Recommendations({
   view,
@@ -432,25 +425,20 @@ function Recommendations({
   );
 }
 
-/** The latest data only: Emerging has no past days. */
 function EmergingRepositories({
   emerging,
-  action,
   ...viewProps
 }: ViewProps & {
   /** Undefined in data collected before this view existed. */
   emerging: readonly EmergingRepository[] | undefined;
-  action: ReactNode;
 }) {
-  const { generatedAt, isStale, isPartial, userState } = viewProps;
+  const { generatedAt, day, isStale, isPartial, userState } = viewProps;
   const { profile, dismissed } = userState;
   const items = useMemo(() => selectEmerging(emerging ?? [], { profile, dismissed }), [emerging, profile, dismissed]);
   if (!emerging) {
     return (
       <>
-        <Summary generatedAt={generatedAt} isStale={isStale} isPartial={isPartial}>
-          {action}
-        </Summary>
+        <Summary generatedAt={generatedAt} isStale={isStale} isPartial={isPartial} />
         <EmptyState
           title="No Emerging data yet"
           description="Emerging repositories appear after the next collection. There is one a day: come back soon."
@@ -463,14 +451,13 @@ function EmergingRepositories({
       {...viewProps}
       items={items}
       listKey={`emerging ${generatedAt.slice(0, 10)}`}
-      action={action}
       texts={{
         list: 'Emerging repositories, by descending acceleration',
-        scope: '',
+        scope: ', for this day',
         empty: (
           <EmptyState
-            title="No Emerging repository today"
-            description="No small repository is gaining stars much faster than usual, or your exclusions and dismissed repositories leave none."
+            title={`No Emerging repository ${day === null ? 'today' : 'that day'}`}
+            description="No small repository gained stars much faster than usual, or your exclusions and dismissed repositories leave none."
           />
         ),
         noSuspect: {

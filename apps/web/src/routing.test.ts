@@ -29,11 +29,14 @@ it('keeps the plain routes', () => {
   expect(parseHash('#/nowhere')).toEqual({ route: 'home', query: EMPTY_QUERY });
 });
 
-it('has neither window nor day in Emerging', () => {
+it('has a day but no window in Emerging', () => {
   const filters = { language: 'Rust', topics: ['cli'] };
   const href = trendingHref('emerging', { window: '24h', day: '2026-12-25', search: 'fast', filters });
-  expect(href).toBe('#/emerging?search=fast&language=Rust&topic=cli');
-  expect(parseHash('#/emerging?window=24h&day=2026-12-25')).toEqual({ route: 'emerging', query: EMPTY_QUERY });
+  expect(href).toBe('#/emerging?day=2026-12-25&search=fast&language=Rust&topic=cli');
+  expect(parseHash('#/emerging?window=24h&day=2026-12-25')).toEqual({
+    route: 'emerging',
+    query: { ...EMPTY_QUERY, day: '2026-12-25' },
+  });
 });
 
 it.each([

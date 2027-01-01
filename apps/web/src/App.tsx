@@ -13,7 +13,7 @@ import type { RepositoryLocation, Route, TrendingQuery, View } from './routing.t
 import type { ListLayout } from './storage/storage.ts';
 import type { ToastMessage } from './ui/Toast.tsx';
 import styles from './App.module.css';
-import { indexRepositories } from './data/current-repositories.ts';
+import { byIdOf, indexRepositories } from './data/current-repositories.ts';
 import { usePastDay } from './data/usePastDay.ts';
 import { useTrendsData } from './data/useTrendsData.ts';
 import { HowItWorksPage } from './how-it-works/HowItWorksPage.tsx';
@@ -63,7 +63,7 @@ export function App() {
   useTheme();
   const { route, query, repository: openedRepository, howItWorks } = useAppLocation();
   const { userState, problem } = useUserState();
-  const { trends, days, reload, refresh, isRefreshing } = useTrendsData();
+  const { trends, dayIndex, reload, refresh, isRefreshing } = useTrendsData();
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [layout, setLayout] = useState(readListLayout);
   const closeToast = useCallback(() => setToast(null), []);
@@ -87,7 +87,7 @@ export function App() {
   const latest = trends.status === 'ready' ? trends.data : undefined;
   const latestVersion = latest && `${latest.generatedAt} ${latest.isPartial ? 'partial' : 'complete'}`;
   // Only complete ones are published as days.
-  const lastCompleteDay = usePastDay(latest?.isPartial ? (days?.[0] ?? null) : null, latestVersion);
+  const lastCompleteDay = usePastDay(latest?.isPartial ? (dayIndex?.days[0] ?? null) : null, latestVersion);
   const lastComplete = lastCompleteDay?.ranking.status === 'ready' ? lastCompleteDay.ranking.data : undefined;
   const currentById = useMemo(() => latest && indexRepositories(latest, lastComplete), [latest, lastComplete]);
   const currentRepositories = useMemo(() => currentById && [...currentById.values()], [currentById]);
@@ -96,43 +96,46 @@ export function App() {
 
   const latestGeneratedAt = latest?.generatedAt;
   const latestDay = latestGeneratedAt?.slice(0, 10);
-  const pastDays = useMemo(() => (latestDay && days ? days.filter((day) => day < latestDay) : []), [days, latestDay]);
+  const { pastDays, emergingPastDays } = useMemo(() => {
+    const isPast = (day: string) => latestDay !== undefined && day < latestDay;
+    return {
+      pastDays: dayIndex?.days.filter(isPast) ?? [],
+      emergingPastDays: dayIndex?.emergingDays?.filter(isPast) ?? [],
+    };
+  }, [dayIndex, latestDay]);
+  const viewPastDays = view === 'emerging' ? emergingPastDays : pastDays;
   // A link can hold any day, and a refresh can take the one on display out of the list.
-  const isDayPublished = query.day !== null && pastDays.includes(query.day);
+  const isDayPublished = query.day !== null && viewPastDays.includes(query.day);
   const pastDay = usePastDay(isDayPublished ? query.day : null, latestVersion);
-  const isDayPending = query.day !== null && (latestDay === undefined || days === null);
+  const isDayPending = query.day !== null && (latestDay === undefined || dayIndex === null);
   const unavailableDay = isDayPending || isDayPublished || query.day === latestDay ? null : query.day;
 
   const displayedStatus = pastDay ? pastDay.ranking.status : trends.status;
   // Most recent first: the one before the day on display. Only downloaded once that day is there.
-  const previousDate = pastDays[isDayPublished && query.day !== null ? pastDays.indexOf(query.day) + 1 : 0];
+  const previousDate = viewPastDays[isDayPublished && query.day !== null ? viewPastDays.indexOf(query.day) + 1 : 0];
   // The ranks of a partial list say nothing.
   const isRanked = pastDay !== null || !latest?.isPartial;
   const canCompare = page === 'home' && view !== 'emerging' && !isDayPending && displayedStatus === 'ready' && isRanked;
   const previousDay = usePastDay(canCompare ? (previousDate ?? null) : null, latestVersion);
 
   const { defaultWindow } = userState.profile;
-  const { trendingLink, lastRanking, changeLastFilters } = useTrendingLink(
+  const { trendingLink, lastWindow, changeLastFilters } = useTrendingLink(
     page === 'home' ? query : null,
     view === 'emerging',
     defaultView,
     defaultWindow
   );
   // Emerging has none of its own: the other views get theirs back.
-  const chosen = view === 'emerging' ? lastRanking : query;
-  const trendWindow = chosen.window ?? defaultWindow;
-  const chosenDay =
-    chosen.day !== null && (latestDay === undefined || days === null || pastDays.includes(chosen.day))
-      ? chosen.day
-      : null;
-  /** The current page with changes. Says everything it shows, whatever the defaults of whoever opens it. */
-  const hrefWith = ({ view: newView = view, ...change }: TrendingChange) =>
-    trendingHref(newView, {
-      ...query,
-      window: trendWindow,
-      day: chosenDay,
-      ...change,
-    });
+  const trendWindow = (view === 'emerging' ? lastWindow : query.window) ?? defaultWindow;
+  /**
+   * The current page with changes. Says everything it shows, whatever the defaults of whoever opens it. Another view is
+   * asked for the same day, even one that only All and For you have: Emerging says so, and they get it back from there.
+   */
+  const hrefWith = ({ view: newView = view, ...change }: TrendingChange) => {
+    const keptDays = newView === view ? viewPastDays : pastDays;
+    const isDayKept = isDayPending || (query.day !== null && keptDays.includes(query.day));
+    return trendingHref(newView, { ...query, window: trendWindow, day: isDayKept ? query.day : null, ...change });
+  };
 
   /** Changing the tastes can change the view that a plain `#/` opens, but not the one on screen. */
   const pinView = () => {
@@ -165,6 +168,8 @@ export function App() {
   const isOpenedDayPublished = openedDay !== null && pastDays.includes(openedDay);
   const otherDay = usePastDay(isOpenedDayPublished && openedDay !== pastDay?.day ? openedDay : null, latestVersion);
   const openedPastDay = isOpenedDayPublished ? (otherDay ?? pastDay) : null;
+  const openedData = openedPastDay?.ranking.status === 'ready' ? openedPastDay.ranking.data : undefined;
+  const openedPastRepositories = useMemo(() => openedData && [...byIdOf(openedData).values()], [openedData]);
 
   const neighborRef = useRef<HTMLElement>(null);
   useFocusAfterOverlay(openedRepository !== null || howItWorks !== null, neighborRef);
@@ -222,7 +227,7 @@ export function App() {
             onSearchChange={(search) => navigateTyping(hrefWith({ search }))}
             trends={trends}
             currentById={currentById}
-            pastDays={pastDays}
+            pastDays={viewPastDays}
             pastDay={pastDay}
             previousDay={previousDay}
             isDayPending={isDayPending}
@@ -285,9 +290,10 @@ export function App() {
             currentRepositories,
             canTellMissing,
             isLastCompleteLoading:
-              lastCompleteDay?.ranking.status === 'loading' || (latest?.isPartial === true && days === null),
+              lastCompleteDay?.ranking.status === 'loading' || (latest?.isPartial === true && dayIndex === null),
             pastDay: openedPastDay,
-            isDayPending: openedDay !== null && days === null,
+            pastRepositories: openedPastRepositories,
+            isDayPending: openedDay !== null && dayIndex === null,
             userState,
           })}
           latestDay={latestDay}
@@ -311,7 +317,7 @@ export function App() {
 /**
  * Link of the Trending page in the navigation: keeps what it showed when the user comes back from another page.
  * @param query `null` on the other pages
- * @param isEmerging whether the query is the one of Emerging, which leaves the last window and day as they were
+ * @param isEmerging whether the query is the one of Emerging, which leaves the last window as it was
  */
 function useTrendingLink(
   query: TrendingQuery | null,
@@ -330,10 +336,9 @@ function useTrendingLink(
     setLast({
       source: query,
       isEmerging,
-      ...(isEmerging
-        ? { query: { ...query, day: last.query?.day ?? null }, window: last.window }
-        : // The default window is not a choice: changing it in the settings must have an effect.
-          { query, window: query.window === defaultWindow ? null : query.window }),
+      query,
+      // The default window is not a choice: changing it in the settings must have an effect.
+      window: isEmerging ? last.window : query.window === defaultWindow ? null : query.window,
     });
   }
   const changeLastFilters = (change: (filters: Filters) => Filters) =>
@@ -349,7 +354,7 @@ function useTrendingLink(
       !last.query || isPlain
         ? routeHref('home')
         : trendingHref(defaultView, { ...last.query, window: last.window ?? defaultWindow }),
-    lastRanking: { window: last.window, day: last.query?.day ?? null },
+    lastWindow: last.window,
     changeLastFilters,
   };
 }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { TrendsData } from '@grasdouble/trends_core';
+import type { DayIndex, TrendsData } from '@grasdouble/trends_core';
 
-import { fetchDays, fetchLatest } from './fetch-data.ts';
+import { fetchDayIndex, fetchLatest } from './fetch-data.ts';
 
 const STALE_AFTER_MS = 48 * 3_600_000;
 /** An installed app stays open for days: coming back to it reloads the data. */
@@ -31,8 +31,8 @@ const isNewer = (data: TrendsData, current: TrendsData) =>
 
 export type UseTrendsDataResult = {
   trends: TrendsDataState;
-  /** Days whose ranking is published, most recent first; empty without history, null until it is known. */
-  days: readonly string[] | null;
+  /** Days whose ranking is published; empty without history, null until it is known. */
+  dayIndex: DayIndex | null;
   /** Starts over, for when there is nothing on screen. */
   reload: () => void;
   /** Looks for newer data and days, and leaves what is on screen until there is some. */
@@ -42,14 +42,16 @@ export type UseTrendsDataResult = {
 
 export function useTrendsData(): UseTrendsDataResult {
   const [trends, setTrends] = useState<TrendsDataState>({ status: 'loading' });
-  const [days, setDays] = useState<readonly string[] | null>(null);
+  const [dayIndex, setDayIndex] = useState<DayIndex | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const loadedAt = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     loadedAt.current = Date.now();
     // On its own: the history may neither delay nor break the latest data.
-    const daysLoaded = fetchDays(signal).then((loaded) => setDays((current) => loaded ?? current ?? []));
+    const indexLoaded = fetchDayIndex(signal).then((loaded) =>
+      setDayIndex((current) => loaded ?? current ?? { days: [] })
+    );
     const fetched = await fetchLatest(signal);
     const next = fetched.status === 'ready' ? toReady(fetched.data) : fetched;
     // Neither a failure nor an outdated cache may take away what is on screen.
@@ -58,7 +60,7 @@ export function useTrendsData(): UseTrendsDataResult {
         ? toReady(current.data)
         : next
     );
-    await daysLoaded;
+    await indexLoaded;
     return next;
   }, []);
 
@@ -84,5 +86,5 @@ export function useTrendsData(): UseTrendsDataResult {
     return trends.status === 'ready' && !isNewer(next.data, trends.data) ? 'unchanged' : 'updated';
   };
 
-  return { trends, days, reload, refresh, isRefreshing };
+  return { trends, dayIndex, reload, refresh, isRefreshing };
 }

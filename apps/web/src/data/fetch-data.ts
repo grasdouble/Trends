@@ -21,11 +21,11 @@ async function fetchTrends(file: string, signal?: AbortSignal): Promise<FetchedT
 export const fetchLatest = (signal?: AbortSignal) => fetchTrends('trends.json', signal);
 export const fetchDay = (day: string, signal: AbortSignal) => fetchTrends(`days/${day}.json`, signal);
 
-/** Most recent first; `null` when the list is missing or cannot be loaded. */
-export async function fetchDays(signal?: AbortSignal): Promise<string[] | null> {
+/** `null` when the list is missing or cannot be loaded. */
+export async function fetchDayIndex(signal?: AbortSignal): Promise<DayIndex | null> {
   try {
     const response = await fetchFile('days/index.json', signal);
-    return response.ok ? ((await response.json()) as DayIndex).days : null;
+    return response.ok ? ((await response.json()) as DayIndex) : null;
   } catch {
     return null;
   }

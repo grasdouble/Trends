@@ -11,8 +11,8 @@ export type Route = (typeof ROUTES)[number];
 export type View = (typeof VIEWS)[number];
 
 /**
- * What the trending page shows, besides its view. Never anything personal: it is meant to be shared. Emerging has
- * neither window nor day.
+ * What the trending page shows, besides its view. Never anything personal: it is meant to be shared. Emerging has no
+ * window.
  */
 export type TrendingQuery = {
   /** Null for the default window of the user. */
@@ -42,7 +42,7 @@ export function routeHref(route: Route): string {
 export function trendingHref(view: View, { window, day, search, filters }: TrendingQuery): string {
   const parameters = new URLSearchParams();
   if (window && view !== 'emerging') parameters.set('window', window);
-  if (day && view !== 'emerging') parameters.set('day', day);
+  if (day) parameters.set('day', day);
   if (search) parameters.set('search', search);
   if (filters.language !== null) parameters.set('language', filters.language);
   for (const topic of filters.topics) parameters.append('topic', topic);
@@ -57,10 +57,7 @@ export function parseHash(hash: string): AppLocation {
   if (queryStart === -1 || (route !== 'home' && !viewOf(route))) return { route, query: EMPTY_QUERY };
 
   const parameters = new URLSearchParams(hash.slice(queryStart));
-  if (route === 'emerging') {
-    parameters.delete('window');
-    parameters.delete('day');
-  }
+  if (route === 'emerging') parameters.delete('window');
   const day = parameters.get('day');
   const language = parameters.get('language')?.trim() ?? '';
   const topics: string[] = [];

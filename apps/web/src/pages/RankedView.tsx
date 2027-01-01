@@ -43,8 +43,6 @@ export type RankedViewProps<T extends { repository: CollectedRepository }> = {
   onNarrowingClear: () => void;
   /** Starts the list over from its first page when it changes. */
   listKey: string;
-  /** Button next to the summary. */
-  action?: ReactNode;
   /** What the card shows of the rank and of the measures of an item. */
   getMeasures: (item: Ranked<T>) => Pick<RepositoryCardProps, 'recommendation' | 'emerging'>;
   texts: {
@@ -77,7 +75,6 @@ export function RankedView<T extends { repository: CollectedRepository }>({
   onFiltersChange,
   onNarrowingClear,
   listKey,
-  action,
   getMeasures,
   texts,
 }: RankedViewProps<T>) {
@@ -142,7 +139,6 @@ export function RankedView<T extends { repository: CollectedRepository }>({
             {suspectsOnly ? 'Back to all' : 'Show only Suspect'}
           </Button>
         )}
-        {action}
       </Summary>
       {shown.length === 0 ? (
         emptyState()
@@ -199,7 +195,7 @@ export type SummaryProps = {
   isStale: boolean;
   isPartial: boolean;
   /** Buttons. */
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 export function Summary({ status, generatedAt, isStale, isPartial, children }: SummaryProps) {

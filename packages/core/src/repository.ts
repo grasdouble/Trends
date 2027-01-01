@@ -101,4 +101,6 @@ export type TrendsData = {
 export type DayIndex = {
   /** UTC days as `YYYY-MM-DD`, most recent first. A day without data is absent. */
   days: string[];
+  /** Those of `days` with a list of **Emerging** repositories, even an empty one. Absent from older data: none has. */
+  emergingDays?: string[];
 };

@@ -1,6 +1,6 @@
 import type { CollectedRepository, StarAcceleration, Trends, TrendsData } from '@grasdouble/trends_core';
 
-/** Repository of the latest data, whichever of its lists it comes from. */
+/** Repository of the latest data, or of a past day, whichever of its lists it comes from. */
 export type CurrentRepository = CollectedRepository & {
   trends?: Trends;
   emerging?: StarAcceleration;
@@ -24,7 +24,8 @@ export function indexRepositories(
   return byId;
 }
 
-function byIdOf({ repositories, emerging }: TrendsData): Map<number, CurrentRepository> {
+/** The repositories of both lists, by id: one that is in both has the measures of both. */
+export function byIdOf({ repositories, emerging }: TrendsData): Map<number, CurrentRepository> {
   const byId = new Map<number, CurrentRepository>(emerging?.map((repository) => [repository.id, repository]));
   for (const repository of repositories) {
     const measure = byId.get(repository.id)?.emerging;

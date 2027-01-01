@@ -93,7 +93,7 @@ it('publishes a single run as the latest data and as a day', async () => {
   await collect(['2026-12-28T09:58:02.341Z', repository(1)]);
   expect(await publish()).toEqual(['2026-12-28']);
   expect(await read('trends.json')).toEqual(await read('days/2026-12-28.json'));
-  expect(await read('days/index.json')).toEqual({ days: ['2026-12-28'] });
+  expect(await read('days/index.json')).toEqual({ days: ['2026-12-28'], emergingDays: [] });
 });
 
 it('keeps the last run of each UTC day and leaves missing days out', async () => {
@@ -229,6 +229,23 @@ it('keeps the Emerging repositories, with the same latest flags as the others', 
   expect(await read('days/2026-12-27.json')).not.toHaveProperty('emerging');
 });
 
+it('tells the days that have Emerging data, even empty, from the run published for each', async () => {
+  const run = (generatedAt: string, data: Partial<TrendsData> = {}) =>
+    commitFile(JSON.stringify({ generatedAt, repositories: [repository(1)], ...data }));
+  await collect(['2026-12-25T09:00:00.000Z', repository(1)]);
+  await run('2026-12-26T09:00:00.000Z', { emerging: [] });
+  await run('2026-12-27T09:00:00.000Z', { emerging: [] });
+  // Replaces the one before.
+  await run('2026-12-27T10:00:00.000Z');
+  await run('2026-12-28T09:00:00.000Z', { emerging: [] });
+  await run('2026-12-29T09:00:00.000Z', { emerging: [], isPartial: true });
+  await publish();
+  expect(await read('days/index.json')).toEqual({
+    days: ['2026-12-28', '2026-12-27', '2026-12-26', '2026-12-25'],
+    emergingDays: ['2026-12-28', '2026-12-26'],
+  });
+});
+
 it.each([
   ['truncated', '{"generatedAt":"2026-12-27T'],
   ['without repositories', '{"generatedAt":"2026-12-27T09:00:00.000Z"}'],
@@ -298,7 +315,7 @@ describe('a partial run', () => {
     git(origin, 'commit', '--all', '--amend', '--message=only');
     git(origin, 'switch', 'main');
     expect(await publish()).toEqual([]);
-    expect(await read('days/index.json')).toEqual({ days: [] });
+    expect(await read('days/index.json')).toEqual({ days: [], emergingDays: [] });
     expect(await read('trends.json')).toMatchObject({ isPartial: true });
   });
 });

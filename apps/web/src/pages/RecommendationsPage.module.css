@@ -6,7 +6,7 @@
   margin-bottom: var(--lufa-semantic-ui-spacing-compact);
 }
 
-/* Emerging has nothing in it without a search nor filters. */
+/* Emerging has nothing in it until the data is there. */
 .toolbar:empty {
   margin-bottom: 0;
 }

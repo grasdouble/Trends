@@ -68,7 +68,10 @@ export async function publishData({ out, days, cwd, state = false }: PublishOpti
   for (const ranking of rankings) {
     await writeFile(join(daysDirectory, `${dayOf(ranking)}.json`), JSON.stringify(ranking));
   }
-  const index: DayIndex = { days: rankings.map(dayOf) };
+  const index: DayIndex = {
+    days: rankings.map(dayOf),
+    emergingDays: rankings.filter(({ emerging }) => emerging !== undefined).map(dayOf),
+  };
   await writeFile(join(daysDirectory, 'index.json'), JSON.stringify(index));
   return index.days;
 }

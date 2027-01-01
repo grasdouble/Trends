@@ -1,4 +1,4 @@
-import type { Repository, TrendingRepository, UserState } from '@grasdouble/trends_core';
+import type { Repository, UserState } from '@grasdouble/trends_core';
 
 import type { CurrentRepository } from '../data/current-repositories.ts';
 import type { PastDay } from '../data/usePastDay.ts';
@@ -41,6 +41,8 @@ type Sources = {
   isLastCompleteLoading: boolean;
   /** The past day asked for; null when none is, or when it is not published. */
   pastDay: PastDay | null;
+  /** Repositories of that day, from both of its lists; undefined until it is loaded. */
+  pastRepositories: readonly CurrentRepository[] | undefined;
   /** A past day is asked for, but the published days are not known yet. */
   isDayPending: boolean;
   userState: UserState;
@@ -56,6 +58,7 @@ export function findRepository(
     canTellMissing,
     isLastCompleteLoading,
     pastDay,
+    pastRepositories,
     isDayPending,
     userState,
   }: Sources
@@ -67,8 +70,8 @@ export function findRepository(
   if (trends.status === 'loading' || (isDayPending && trends.status === 'ready')) return { status: 'loading' };
   if (pastDay?.ranking.status === 'loading') return { status: 'loading' };
   if (pastDay?.ranking.status === 'ready') {
-    const { repositories, generatedAt } = pastDay.ranking.data;
-    const repository: TrendingRepository | undefined = repositories.find(isIt);
+    const { generatedAt } = pastDay.ranking.data;
+    const repository = pastRepositories?.find(isIt);
     if (repository) {
       const current = currentById?.get(repository.id);
       const isLeftOut = !current && canTellMissing;

@@ -57,7 +57,7 @@ The level of a **Repository** with weaker signs of unusual activity compared to 
 _Avoid_: Suspicious, risky, unsafe
 
 **Daily ranking**:
-The **Trending** repositories of one past day, ranked by the **Trend score** they had that day. The **User**'s current **Profile** and **Dismissed** repositories apply to it, and so do the latest known **Suspect** and **Caution** levels.
+The **Trending** and **Emerging** repositories of one past day, ranked by the **Trend score** or the **Acceleration** they had that day. The **User**'s current **Profile** and **Dismissed** repositories apply to it, and so do the latest known **Suspect** and **Caution** levels.
 _Avoid_: Archive, history, snapshot
 
 **Rank change**:

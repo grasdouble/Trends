@@ -7,10 +7,12 @@ import { createUserState, dismissRepository, saveRepository } from '@grasdouble/
 
 import { App } from '../App.tsx';
 import { userStateStore } from '../storage/storage.ts';
-import { dayButton } from '../ui/calendar-fixtures.ts';
+import { availableDays, dayButton, openCalendar, pickDay, stubPopovers } from '../ui/calendar-fixtures.ts';
 
 const SUSPECT: Flag = { level: 'suspect', reasons: ['few-forks', 'few-contributions', 'few-watchers'] };
 const PAST = '2026-12-25';
+/** Collected before Emerging existed. */
+const OLD = '2026-12-24';
 
 const repository = (id: number, name: string, details: Partial<TrendingRepository> = {}): TrendingRepository => ({
   id,
@@ -43,6 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal('scrollTo', vi.fn());
+  stubPopovers();
   published = [repository(1, 'both', { language: 'Rust' }), repository(2, 'trending')];
   emerging = [
     emergingRepository(3, 'only', 3.14, { language: 'Go', dailyStars: Array<number>(30).fill(2) }),
@@ -51,13 +54,15 @@ beforeEach(() => {
   ];
   files = {
     'trends.json': () => Response.json({ generatedAt: '2026-12-27T03:00:00.000Z', repositories: published, emerging }),
-    'days/index.json': () => Response.json({ days: ['2026-12-27', PAST] }),
+    'days/index.json': () => Response.json({ days: ['2026-12-27', PAST, OLD], emergingDays: ['2026-12-27', PAST] }),
     [`days/${PAST}.json`]: () =>
       Response.json({
         generatedAt: `${PAST}T09:00:00.000Z`,
         repositories: [repository(2, 'trending')],
         emerging: [emergingRepository(9, 'past', 4)],
       }),
+    [`days/${OLD}.json`]: () =>
+      Response.json({ generatedAt: `${OLD}T09:00:00.000Z`, repositories: [repository(8, 'old')] }),
   };
   vi.stubGlobal('fetch', async (url: string) => {
     return (await files[url.split('data/')[1] ?? '']?.()) ?? new Response('', { status: 404 });
@@ -132,7 +137,6 @@ describe('Emerging', () => {
     expect(count()).toBe('2 repositories, 1 Suspect hidden');
     expect(measures()).toBe('Acceleration×5.07-day gain+40Usual week12.5Total stars400');
     expect(windows()).toBeNull();
-    expect(dayButton()).toBeNull();
     expect(document.querySelector('[title*="ranking of"]')).toBeNull();
     // The last 7 of 30 days.
     expect(document.querySelector('svg[role="img"] rect:last-of-type')?.getAttribute('x')).toBe('23');
@@ -160,6 +164,91 @@ describe('Emerging', () => {
     }
     await open(`#/all?day=${PAST}`);
     expect(cards()).toEqual(['1owner/trending']);
+  });
+
+  it('only offers the past days that have Emerging data', async () => {
+    await open('#/emerging');
+    await openCalendar();
+    expect(availableDays()).toEqual([25, 27]);
+    await pickDay(PAST);
+    expect(location.hash).toBe(`#/emerging?day=${PAST}`);
+    expect(cards()).toEqual(['1owner/past']);
+    expect(document.body.textContent).toContain('Past day: Dec 25, 2026');
+    expect(document.querySelector('[title*="ranking of"]')).toBeNull();
+    expect(button('Previous day')?.getAttribute('aria-disabled')).toBe('true');
+
+    await click('Next day');
+    expect(location.hash).toBe('#/emerging');
+    expect(cards()).toHaveLength(2);
+    await click('Previous day');
+    expect(cards()).toEqual(['1owner/past']);
+    await click('Back to latest');
+    expect(location.hash).toBe('#/emerging');
+  });
+
+  it.each([
+    ['only has the latest day', { days: ['2026-12-27', PAST], emergingDays: ['2026-12-27'] }],
+    ['does not tell', { days: ['2026-12-27', PAST] }],
+  ])('has no day to pick when the index %s', async (_, index) => {
+    files['days/index.json'] = () => Response.json(index);
+    await open('#/emerging');
+    expect(dayButton()).toBeNull();
+    expect(button('Refresh')).toBeDefined();
+    await click('All');
+    expect(dayButton()).not.toBeNull();
+  });
+
+  it('applies the Profile, Dismissed and the filters to a past day, which its link holds', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { userAgent: '', maxTouchPoints: 0, clipboard: { writeText } });
+    files[`days/${PAST}.json`] = () =>
+      Response.json({
+        generatedAt: `${PAST}T09:00:00.000Z`,
+        repositories: [],
+        emerging: [
+          emergingRepository(5, 'excluded', 9, { language: 'PHP' }),
+          emergingRepository(6, 'dismissed', 8),
+          emergingRepository(7, 'shady', 7, { flag: SUSPECT }),
+          emergingRepository(8, 'first', 6),
+          emergingRepository(9, 'second', 5, { language: 'Go' }),
+        ],
+      });
+    userStateStore.update((state) =>
+      dismissRepository(
+        { ...state, profile: { ...state.profile, exclusions: { languages: ['PHP'], topics: [] } } },
+        repository(6, 'dismissed')
+      )
+    );
+    await open(`#/emerging?day=${PAST}`);
+    expect(cards()).toEqual(['1owner/first', '2owner/second']);
+    expect(document.body.textContent).toContain('2 repositories, 1 Suspect hidden');
+    await click('Filter by language: Go');
+    expect(cards()).toEqual(['2owner/second']);
+    await click('Share view');
+    const address = `#/emerging?day=${PAST}&language=Go`;
+    expect(location.hash).toBe(address);
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}${location.pathname}${address}`);
+  });
+
+  it('shows the latest day and says so for a link to a day without Emerging data', async () => {
+    await open(`#/emerging?day=${OLD}`);
+    expect(cards()).toEqual(['1owner/both', '2owner/only']);
+    expect(document.body.textContent).toContain('The Emerging ranking of Dec 24, 2026 is not available');
+    expect(dayButton()?.getAttribute('aria-label')).toContain('Latest');
+    await click('Close this notice');
+    expect(document.body.textContent).not.toContain('is not available');
+    expect(location.hash).toBe('#/emerging');
+  });
+
+  it('gives back to the other views the day that it does not have', async () => {
+    await open(`#/all?window=14d&day=${OLD}`);
+    await click('Emerging');
+    expect(location.hash).toBe(`#/emerging?day=${OLD}`);
+    expect(cards()).toEqual(['1owner/both', '2owner/only']);
+    expect(document.body.textContent).toContain('The Emerging ranking of Dec 24, 2026 is not available');
+    await click('All');
+    expect(location.hash).toBe(`#/all?window=14d&day=${OLD}`);
+    expect(document.body.textContent).toContain('Past day: Dec 24, 2026');
   });
 
   it('ignores the tastes, but neither the exclusions nor the dismissed repositories', async () => {
@@ -192,16 +281,16 @@ describe('Emerging', () => {
     expect(cards()).toEqual(['2owner/only']);
     await click('Search');
     await enter('nothing');
-    expect(document.body.textContent).toContain('Nothing in this view matches your search and filters.');
+    expect(document.body.textContent).toContain('Nothing in this view matches your search and filters, for this day.');
     await click('Clear search and filters');
     expect(cards()).toHaveLength(2);
   });
 
-  it('gives the window and the day back to the other views', async () => {
+  it('shares the day with the other views, and gives them their window back', async () => {
     await open(`#/all?window=14d&day=${PAST}`);
     await click('Emerging');
-    expect(location.hash).toBe('#/emerging');
-    expect(cards()).toHaveLength(2);
+    expect(location.hash).toBe(`#/emerging?day=${PAST}`);
+    expect(cards()).toEqual(['1owner/past']);
     await click('All');
     expect(location.hash).toBe(`#/all?window=14d&day=${PAST}`);
 

@@ -32,7 +32,7 @@ Trends opens on All. Once you add languages or topics to your tastes, it opens o
 
 To narrow a view, search the names, descriptions and topics of its repositories, or tap the languages and topics on the cards. These filters add up and never change your profile by themselves. Tap the name of an active filter to add it to your tastes or to exclude it; excluding also removes the filter, and you can undo it. Each repository keeps the rank it has in the whole view.
 
-You can also go back to the ranking of any day collected in the last 90 days. Your current tastes, exclusions and dismissed repositories apply to it, and so does the latest known level of [unusual activity](#unusual-activity-compared-to-stars) of each repository.
+You can also go back to the ranking of any day collected in the last 90 days, or in Emerging to those collected since that view exists. Your current tastes, exclusions and dismissed repositories apply to it, and so does the latest known level of [unusual activity](#unusual-activity-compared-to-stars) of each repository.
 
 Next to its rank, each repository shows how many ranks it gained or lost since the previous published day, or that it was not in that ranking. The comparison uses the same view and window, and your current profile and dismissed repositories for both days. Search and filters do not change it. There is none without an earlier day, nor when you show only Suspect repositories.
 
@@ -47,7 +47,7 @@ A button switches between cards and a compact list, with one row per repository 
 
 On a touch screen, you can also swipe a repository of All, For you or Emerging, as a card or as a row: to the right to save it, to the left to dismiss it. Its background changes color once you have gone far enough, and a message lets you undo it. Swiping an already saved repository to the right changes nothing. Swipes that start at the edge of the screen are left to your phone.
 
-The address of the page holds the view, the window and the past day if any (Emerging has neither), the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
+The address of the page holds the view, the window and the past day if any (Emerging has no window), the search and the filters, so you can bookmark or share what you see. It never holds your profile nor your saved and dismissed repositories, and opening a link does not change your default window. The same For you link shows each person their own tastes. Without an address bar, as in an installed app, the Share view button shares this same link.
 
 > [!NOTE]
 > GitHub has no list of every rising repository, so some risers can be missed. See [where the repositories come from](#where-the-repositories-come-from).
@@ -102,7 +102,7 @@ The usual week is the median of the stars gained in each of the 8 weeks before. 
 - It was created at least 30 days ago.
 - Its acceleration is at least 2.
 
-The view is sorted by descending acceleration, shown as ×3.1 next to the usual week. It always shows the latest data: it has no window, past days nor rank change. Your exclusions and dismissed repositories apply to it, but your tastes do not. Search, filters and [Suspect](#unusual-activity-compared-to-stars) repositories work as in the other views.
+The view is sorted by descending acceleration, shown as ×3.1 next to the usual week. It has past days, but no window nor rank change. Your exclusions and dismissed repositories apply to it, but your tastes do not. Search, filters and [Suspect](#unusual-activity-compared-to-stars) repositories work as in the other views.
 
 A repository can be both trending and Emerging. One that is only Emerging never appears in All nor For you.
 
